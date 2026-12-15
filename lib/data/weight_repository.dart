@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../models/weight_entry.dart';
 import 'app_database.dart';
 

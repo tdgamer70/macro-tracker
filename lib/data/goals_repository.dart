@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../models/goals.dart';
 import 'app_database.dart';
 
