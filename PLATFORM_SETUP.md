@@ -99,3 +99,111 @@ class HealthServiceReal implements HealthService {
 Then in `lib/main.dart` replace `const NoopHealthService()` with
 `HealthServiceReal()` and call `requestPermissions()` once (e.g. from the Weight
 screen's sync button).
+
+---
+
+## Re-enable camera barcode scanning (physical device)
+
+The live camera scanner (`mobile_scanner` / Google ML Kit) is disabled by
+default because ML Kit ships **no arm64 iOS-simulator slice** — with it included,
+the app only builds `x86_64` and won't install on Apple-Silicon simulators
+(Apple removed Rosetta for recent simulators). The current Barcode screen does
+manual code entry + Open Food Facts lookup, which works everywhere.
+
+To test the real scanner, build onto a **physical iPhone** (where arm64 device
+slices exist and there's a real camera):
+
+1. Re-enable the dependency in `pubspec.yaml`:
+   ```yaml
+   mobile_scanner: ^5.2.3
+   ```
+   then `flutter pub get`.
+2. Make sure `NSCameraUsageDescription` is in `ios/Runner/Info.plist` (see top of
+   this file) and the `CAMERA` permission is in the Android manifest.
+3. Replace `lib/ui/search/barcode_scan_screen.dart` with the camera version
+   below.
+4. Plug in your iPhone, trust the Mac, then: `flutter run -d <your-iphone>`
+   (free Apple-ID signing is fine; set your Team in Xcode → Runner → Signing).
+
+<details>
+<summary>Camera scanner implementation (lib/ui/search/barcode_scan_screen.dart)</summary>
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/food_repository.dart';
+
+class BarcodeScanScreen extends StatefulWidget {
+  const BarcodeScanScreen({super.key});
+  @override
+  State<BarcodeScanScreen> createState() => _BarcodeScanScreenState();
+}
+
+class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
+  final _controller =
+      MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
+  bool _handled = false;
+  bool _looking = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_handled) return;
+    final code =
+        capture.barcodes.isNotEmpty ? capture.barcodes.first.rawValue : null;
+    if (code == null || code.isEmpty) return;
+    _handled = true;
+    setState(() => _looking = true);
+    try {
+      final food = await context.read<FoodRepository>().lookupBarcode(code);
+      if (!mounted) return;
+      if (food == null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('No product found for $code')));
+        setState(() { _handled = false; _looking = false; });
+        return;
+      }
+      Navigator.of(context).pop(food);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Lookup failed. Try again.')));
+      setState(() { _handled = false; _looking = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Scan barcode'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.flash_on),
+            onPressed: () => _controller.toggleTorch(),
+          ),
+        ],
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(controller: _controller, onDetect: _onDetect),
+          if (_looking)
+            Container(
+              color: Colors.black54,
+              child: const Center(child: CircularProgressIndicator()),
+            ),
+        ],
+      ),
+    );
+  }
+}
+```
+</details>
+

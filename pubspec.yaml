@@ -15,7 +15,12 @@ dependencies:
   path: ^1.9.0            # db path join
   provider: ^6.1.2        # simple state management (ChangeNotifier)
   intl: ^0.19.0           # date formatting
-  mobile_scanner: ^5.2.3  # on-device barcode scanning (ML Kit / Vision)
+  # mobile_scanner: ^5.2.3  # live camera barcode scanning (ML Kit). DISABLED:
+  #   MLKit has no arm64 iOS-simulator slice, so with it the app only builds
+  #   x86_64 and won't run on Apple Silicon simulators. Re-enable it to test the
+  #   live camera scanner on a PHYSICAL iPhone (see PLATFORM_SETUP.md). Until
+  #   then, the Barcode screen does manual code entry + Open Food Facts lookup,
+  #   which works everywhere including the simulator.
 
   # Phase 1 ships HealthKit/Health Connect behind a no-op service so the app
   # builds and runs immediately. To enable real sync, uncomment this and follow
