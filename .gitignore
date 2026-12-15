@@ -1,0 +1,23 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+
+# Generated native folders (recreated by tool/finish_scaffold.sh)
+/android/
+/ios/
+/web/
+/macos/
+/linux/
+/windows/

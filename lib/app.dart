@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'data/diary_repository.dart';
+import 'data/food_repository.dart';
+import 'data/goals_repository.dart';
+import 'data/weight_repository.dart';
+import 'services/health_service.dart';
+import 'state/diary_provider.dart';
+import 'state/goals_provider.dart';
+import 'state/weight_provider.dart';
+import 'theme.dart';
+import 'ui/home_screen.dart';
+
+class MacroApp extends StatelessWidget {
+  const MacroApp({
+    super.key,
+    required this.foodRepository,
+    required this.diaryRepository,
+    required this.goalsRepository,
+    required this.weightRepository,
+    required this.healthService,
+  });
+
+  final FoodRepository foodRepository;
+  final DiaryRepository diaryRepository;
+  final GoalsRepository goalsRepository;
+  final WeightRepository weightRepository;
+  final HealthService healthService;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        Provider<FoodRepository>.value(value: foodRepository),
+        Provider<HealthService>.value(value: healthService),
+        ChangeNotifierProvider(create: (_) => DiaryProvider(diaryRepository)),
+        ChangeNotifierProvider(create: (_) => GoalsProvider(goalsRepository)),
+        ChangeNotifierProvider(create: (_) => WeightProvider(weightRepository)),
+      ],
+      child: MaterialApp(
+        title: 'Macro Tracker',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        home: const HomeScreen(),
+      ),
+    );
+  }
+}

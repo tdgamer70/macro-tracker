@@ -1,0 +1,209 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/food_repository.dart';
+import '../../models/diary.dart';
+import '../../models/food.dart';
+import '../../state/diary_provider.dart';
+import '../../theme.dart';
+
+class FoodDetailScreen extends StatefulWidget {
+  const FoodDetailScreen({super.key, required this.food, required this.meal});
+
+  final Food food;
+  final MealType meal;
+
+  @override
+  State<FoodDetailScreen> createState() => _FoodDetailScreenState();
+}
+
+class _FoodDetailScreenState extends State<FoodDetailScreen> {
+  late ServingOption _serving;
+  late MealType _meal;
+  final _qtyController = TextEditingController(text: '1');
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _serving = widget.food.servings.first;
+    _meal = widget.meal;
+  }
+
+  @override
+  void dispose() {
+    _qtyController.dispose();
+    super.dispose();
+  }
+
+  double get _quantity => double.tryParse(_qtyController.text.trim()) ?? 0;
+  double get _grams => _serving.grams * _quantity;
+  Nutrients get _preview => widget.food.per100g.scaledToGrams(_grams);
+  bool get _valid => _quantity > 0;
+
+  Future<void> _add() async {
+    if (!_valid || _saving) return;
+    setState(() => _saving = true);
+
+    final diary = context.read<DiaryProvider>();
+    final foodRepo = context.read<FoodRepository>();
+
+    int? foodId;
+    try {
+      foodId = await foodRepo.cache(widget.food);
+    } catch (_) {
+      foodId = null; // caching is best-effort; logging still works
+    }
+
+    final entry = FoodEntry(
+      date: diary.selectedDate,
+      meal: _meal,
+      name: widget.food.name,
+      brand: widget.food.brand,
+      grams: _grams,
+      per100g: widget.food.per100g,
+      foodId: foodId,
+    );
+    await diary.addEntry(entry);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added ${widget.food.name} to ${_meal.label}')),
+    );
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final food = widget.food;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add food')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(food.name,
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700)),
+          if (food.brand != null)
+            Text(food.brand!,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.outline)),
+          const SizedBox(height: 20),
+
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _qtyController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Quantity'),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: DropdownButtonFormField<ServingOption>(
+                  value: _serving,
+                  decoration: const InputDecoration(labelText: 'Serving'),
+                  isExpanded: true,
+                  items: [
+                    for (final s in food.servings)
+                      DropdownMenuItem(value: s, child: Text(s.label)),
+                  ],
+                  onChanged: (s) =>
+                      setState(() => _serving = s ?? _serving),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          DropdownButtonFormField<MealType>(
+            value: _meal,
+            decoration: const InputDecoration(labelText: 'Meal'),
+            items: [
+              for (final m in MealType.values)
+                DropdownMenuItem(value: m, child: Text(m.label)),
+            ],
+            onChanged: (m) => setState(() => _meal = m ?? _meal),
+          ),
+          const SizedBox(height: 24),
+
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${_grams.round()} g',
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(color: theme.colorScheme.outline)),
+                      Text('${_preview.kcal.round()} kcal',
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _MacroStat('Protein', _preview.protein,
+                          AppColors.protein),
+                      _MacroStat('Carbs', _preview.carbs, AppColors.carbs),
+                      _MacroStat('Fat', _preview.fat, AppColors.fat),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          FilledButton.icon(
+            onPressed: _valid && !_saving ? _add : null,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.add),
+            label: const Text('Add to diary'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: AppColors.seed,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MacroStat extends StatelessWidget {
+  const _MacroStat(this.label, this.grams, this.color);
+  final String label;
+  final double grams;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Text('${grams.round()} g',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700, color: color)),
+        Text(label,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.outline)),
+      ],
+    );
+  }
+}

@@ -1,0 +1,70 @@
+import 'package:flutter/foundation.dart';
+
+import '../data/diary_repository.dart';
+import '../models/diary.dart';
+import '../models/food.dart';
+import '../util/dates.dart';
+
+/// Holds the diary for the currently selected day.
+class DiaryProvider extends ChangeNotifier {
+  DiaryProvider(this._repo) {
+    _selectedDate = dayKey(DateTime.now());
+    load();
+  }
+
+  final DiaryRepository _repo;
+
+  late String _selectedDate;
+  List<FoodEntry> _entries = [];
+  bool _loading = false;
+
+  String get selectedDate => _selectedDate;
+  String get selectedDateLabel => prettyDay(_selectedDate);
+  bool get loading => _loading;
+  List<FoodEntry> get entries => List.unmodifiable(_entries);
+  bool get isToday => _selectedDate == dayKey(DateTime.now());
+
+  List<FoodEntry> entriesFor(MealType meal) =>
+      _entries.where((e) => e.meal == meal).toList();
+
+  Nutrients get totals =>
+      _entries.fold(Nutrients.zero, (sum, e) => sum + e.totals);
+
+  Future<void> load() async {
+    _loading = true;
+    notifyListeners();
+    _entries = await _repo.entriesForDate(_selectedDate);
+    _loading = false;
+    notifyListeners();
+  }
+
+  Future<void> selectDate(String date) async {
+    _selectedDate = date;
+    await load();
+  }
+
+  Future<void> shiftDay(int days) async {
+    final next = parseDayKey(_selectedDate).add(Duration(days: days));
+    await selectDate(dayKey(next));
+  }
+
+  Future<void> addEntry(FoodEntry entry) async {
+    await _repo.add(entry);
+    await load();
+  }
+
+  Future<void> deleteEntry(int id) async {
+    await _repo.delete(id);
+    await load();
+  }
+
+  /// One-tap re-log: copy yesterday's entries onto the selected day.
+  Future<int> reLogPreviousDay() async {
+    final prev =
+        dayKey(parseDayKey(_selectedDate).subtract(const Duration(days: 1)));
+    final source = await _repo.entriesForDate(prev);
+    await _repo.copyDay(from: prev, to: _selectedDate);
+    await load();
+    return source.length;
+  }
+}

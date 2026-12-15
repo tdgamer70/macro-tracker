@@ -1,0 +1,31 @@
+name: macro_tracker
+description: A free, local-first, adaptive macro & calorie tracker.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  http: ^1.2.2            # USDA + Open Food Facts API calls
+  sqflite: ^2.3.3         # local SQLite = source of truth
+  path: ^1.9.0            # db path join
+  provider: ^6.1.2        # simple state management (ChangeNotifier)
+  intl: ^0.19.0           # date formatting
+  mobile_scanner: ^5.2.3  # on-device barcode scanning (ML Kit / Vision)
+
+  # Phase 1 ships HealthKit/Health Connect behind a no-op service so the app
+  # builds and runs immediately. To enable real sync, uncomment this and follow
+  # PLATFORM_SETUP.md, then swap HealthService for HealthServiceReal.
+  # health: ^10.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
