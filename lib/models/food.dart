@@ -16,16 +16,16 @@ class Nutrients {
 
   static const zero = Nutrients(kcal: 0, protein: 0, carbs: 0, fat: 0);
 
+  /// Multiply every value by [f].
+  Nutrients scale(double f) => Nutrients(
+        kcal: kcal * f,
+        protein: protein * f,
+        carbs: carbs * f,
+        fat: fat * f,
+      );
+
   /// Scale these per-100g values to [grams] consumed.
-  Nutrients scaledToGrams(double grams) {
-    final f = grams / 100.0;
-    return Nutrients(
-      kcal: kcal * f,
-      protein: protein * f,
-      carbs: carbs * f,
-      fat: fat * f,
-    );
-  }
+  Nutrients scaledToGrams(double grams) => scale(grams / 100.0);
 
   Nutrients operator +(Nutrients o) => Nutrients(
         kcal: kcal + o.kcal,

@@ -22,12 +22,34 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   late MealType _meal;
   final _qtyController = TextEditingController(text: '1');
   bool _saving = false;
+  bool _favorite = false;
 
   @override
   void initState() {
     super.initState();
     _serving = widget.food.servings.first;
     _meal = widget.meal;
+    _loadFavorite();
+  }
+
+  Future<void> _loadFavorite() async {
+    final fav = await context.read<FoodRepository>().isFavorite(widget.food);
+    if (mounted) setState(() => _favorite = fav);
+  }
+
+  Future<void> _toggleFavorite() async {
+    final next = !_favorite;
+    setState(() => _favorite = next);
+    await context.read<FoodRepository>().setFavorite(widget.food, next);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(next
+            ? 'Added ${widget.food.name} to favorites'
+            : 'Removed from favorites'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
   }
 
   @override
@@ -79,7 +101,17 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final food = widget.food;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add food')),
+      appBar: AppBar(
+        title: const Text('Add food'),
+        actions: [
+          IconButton(
+            tooltip: _favorite ? 'Unfavorite' : 'Favorite',
+            icon: Icon(_favorite ? Icons.star : Icons.star_border,
+                color: _favorite ? Colors.amber : null),
+            onPressed: _toggleFavorite,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

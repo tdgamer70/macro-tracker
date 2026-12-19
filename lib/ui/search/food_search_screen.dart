@@ -8,6 +8,7 @@ import '../../models/diary.dart';
 import '../../models/food.dart';
 import 'barcode_scan_screen.dart';
 import 'food_detail_screen.dart';
+import 'recipe_builder_screen.dart';
 
 class FoodSearchScreen extends StatefulWidget {
   const FoodSearchScreen({super.key, required this.meal});
@@ -25,13 +26,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   String? _error;
   List<Food> _results = [];
   List<Food> _recents = [];
+  List<Food> _favorites = [];
 
   FoodRepository get _repo => context.read<FoodRepository>();
 
   @override
   void initState() {
     super.initState();
-    _loadRecents();
+    _loadLibrary();
   }
 
   @override
@@ -41,9 +43,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     super.dispose();
   }
 
-  Future<void> _loadRecents() async {
+  Future<void> _loadLibrary() async {
+    final favorites = await _repo.favorites();
     final recents = await _repo.recents();
-    if (mounted) setState(() => _recents = recents);
+    if (mounted) {
+      setState(() {
+        _favorites = favorites;
+        _recents = recents;
+      });
+    }
   }
 
   void _onChanged(String value) {
@@ -87,6 +95,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => FoodDetailScreen(food: food, meal: widget.meal),
     ));
+    _loadLibrary(); // favorites / recents may have changed
   }
 
   Future<void> _scanBarcode() async {
@@ -96,15 +105,26 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (food != null && mounted) _openDetail(food);
   }
 
+  Future<void> _createRecipe() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => RecipeBuilderScreen(meal: widget.meal),
+    ));
+    _loadLibrary(); // the new recipe shows up as a custom food
+  }
+
   @override
   Widget build(BuildContext context) {
-    final showRecents = _controller.text.trim().isEmpty;
-    final list = showRecents ? _recents : _results;
+    final showLibrary = _controller.text.trim().isEmpty;
 
     return Scaffold(
       appBar: AppBar(
         title: Text('Add to ${widget.meal.label}'),
         actions: [
+          IconButton(
+            tooltip: 'Create recipe',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: _createRecipe,
+          ),
           IconButton(
             tooltip: 'Scan barcode',
             icon: const Icon(Icons.barcode_reader),
@@ -138,40 +158,76 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             ),
           ),
           if (_loading) const LinearProgressIndicator(),
-          if (showRecents && _recents.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Recent foods'),
-              ),
-            ),
-          if (_error != null)
+          if (_error != null && !showLibrary)
             Padding(
               padding: const EdgeInsets.all(24),
               child: Text(_error!,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.outline)),
             ),
           Expanded(
-            child: ListView.separated(
-              itemCount: list.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (_, i) {
-                final food = list[i];
-                return ListTile(
-                  title: Text(food.name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(food.subtitle,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: _SourceChip(food.source),
-                  onTap: () => _openDetail(food),
-                );
-              },
-            ),
+            child: showLibrary ? _library() : _searchResults(),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _searchResults() {
+    return ListView.separated(
+      itemCount: _results.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (_, i) => _foodTile(_results[i]),
+    );
+  }
+
+  Widget _library() {
+    if (_favorites.isEmpty && _recents.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'Search for a food, scan a barcode,\nor build a recipe to get started.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.outline),
+          ),
+        ),
+      );
+    }
+    return ListView(
+      children: [
+        if (_favorites.isNotEmpty) ...[
+          _header('Favorites'),
+          for (final f in _favorites) _foodTile(f, favorite: true),
+        ],
+        if (_recents.isNotEmpty) ...[
+          _header('Recent foods'),
+          for (final f in _recents) _foodTile(f),
+        ],
+      ],
+    );
+  }
+
+  Widget _header(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Text(text,
+            style: Theme.of(context)
+                .textTheme
+                .labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700)),
+      );
+
+  Widget _foodTile(Food food, {bool favorite = false}) {
+    return ListTile(
+      leading: favorite
+          ? const Icon(Icons.star, color: Colors.amber, size: 20)
+          : null,
+      title: Text(food.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle:
+          Text(food.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: _SourceChip(food.source),
+      onTap: () => _openDetail(food),
     );
   }
 }

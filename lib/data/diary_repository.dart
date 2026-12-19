@@ -17,6 +17,17 @@ class DiaryRepository {
     return db.insert('diary_entries', entry.toDb()..remove('id'));
   }
 
+  /// Insert several entries at once (logging a saved meal).
+  Future<void> addAll(List<FoodEntry> entries) async {
+    if (entries.isEmpty) return;
+    final db = await _db.database;
+    final batch = db.batch();
+    for (final e in entries) {
+      batch.insert('diary_entries', e.toDb()..remove('id'));
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> update(FoodEntry entry) async {
     if (entry.id == null) return;
     final db = await _db.database;

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/diary_repository.dart';
+import '../models/collections.dart';
 import '../models/diary.dart';
 import '../models/food.dart';
 import '../util/dates.dart';
@@ -55,6 +56,23 @@ class DiaryProvider extends ChangeNotifier {
 
   Future<void> deleteEntry(int id) async {
     await _repo.delete(id);
+    await load();
+  }
+
+  /// Log every item of a saved meal into [mealType] on the selected day.
+  Future<void> addSavedMeal(SavedMeal meal, MealType mealType) async {
+    final entries = [
+      for (final i in meal.items)
+        FoodEntry(
+          date: _selectedDate,
+          meal: mealType,
+          name: i.name,
+          brand: i.brand,
+          grams: i.grams,
+          per100g: i.per100g,
+        ),
+    ];
+    await _repo.addAll(entries);
     await load();
   }
 

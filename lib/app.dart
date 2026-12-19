@@ -5,10 +5,13 @@ import 'data/adaptive_repository.dart';
 import 'data/diary_repository.dart';
 import 'data/food_repository.dart';
 import 'data/goals_repository.dart';
+import 'data/meal_repository.dart';
+import 'data/recipe_repository.dart';
 import 'data/weight_repository.dart';
 import 'services/health_service.dart';
 import 'state/diary_provider.dart';
 import 'state/goals_provider.dart';
+import 'state/meal_provider.dart';
 import 'state/settings_provider.dart';
 import 'state/weight_provider.dart';
 import 'theme.dart';
@@ -22,6 +25,8 @@ class MacroApp extends StatelessWidget {
     required this.goalsRepository,
     required this.weightRepository,
     required this.adaptiveRepository,
+    required this.mealRepository,
+    required this.recipeRepository,
     required this.healthService,
   });
 
@@ -30,6 +35,8 @@ class MacroApp extends StatelessWidget {
   final GoalsRepository goalsRepository;
   final WeightRepository weightRepository;
   final AdaptiveRepository adaptiveRepository;
+  final MealRepository mealRepository;
+  final RecipeRepository recipeRepository;
   final HealthService healthService;
 
   @override
@@ -37,6 +44,7 @@ class MacroApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<FoodRepository>.value(value: foodRepository),
+        Provider<RecipeRepository>.value(value: recipeRepository),
         Provider<HealthService>.value(value: healthService),
         ChangeNotifierProvider(create: (_) => DiaryProvider(diaryRepository)),
         ChangeNotifierProvider(
@@ -48,6 +56,7 @@ class MacroApp extends StatelessWidget {
           ),
         ),
         ChangeNotifierProvider(create: (_) => WeightProvider(weightRepository)),
+        ChangeNotifierProvider(create: (_) => MealProvider(mealRepository)),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
       child: MaterialApp(

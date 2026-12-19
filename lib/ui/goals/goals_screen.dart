@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/adaptive.dart';
 import '../../models/goals.dart';
+import '../../models/tracking_mode.dart';
 import '../../models/units.dart';
 import '../../state/goals_provider.dart';
 import '../../state/settings_provider.dart';
@@ -101,7 +102,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
   @override
   Widget build(BuildContext context) {
     final gp = context.watch<GoalsProvider>();
-    final unit = context.watch<SettingsProvider>().weightUnit;
+    final settings = context.watch<SettingsProvider>();
+    final unit = settings.weightUnit;
 
     // Re-express adaptive inputs when the unit changes (toggled on Weight tab).
     if (_lastUnit != unit) {
@@ -122,6 +124,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
+            _modeCard(settings),
+            const SizedBox(height: 12),
             Card(
               child: SwitchListTile(
                 value: gp.adaptiveEnabled,
@@ -142,6 +146,39 @@ class _GoalsScreenState extends State<GoalsScreen> {
               ..._adaptive(gp, unit)
             else
               ..._manual(gp),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---- Display mode (Phase 4) ----
+  Widget _modeCard(SettingsProvider settings) {
+    final theme = Theme.of(context);
+    final mode = settings.trackingMode;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Display mode',
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+            DropdownButton<TrackingMode>(
+              value: mode,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              onChanged: (m) =>
+                  context.read<SettingsProvider>().setTrackingMode(m ?? mode),
+              items: [
+                for (final m in TrackingMode.values)
+                  DropdownMenuItem(value: m, child: Text(m.label)),
+              ],
+            ),
+            Text(mode.description,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.outline)),
           ],
         ),
       ),

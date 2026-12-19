@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../models/food.dart';
@@ -57,5 +59,52 @@ class FoodRepository {
       food.toDb()..remove('id'),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  // ---- Favorites (one-tap frequent foods) ----
+
+  /// Favorited foods, newest first. Stored as snapshots so they survive even
+  /// if the cached food row is replaced.
+  Future<List<Food>> favorites({int limit = 50}) async {
+    final db = await _db.database;
+    final rows = await db.query('favorites',
+        orderBy: 'created_at DESC', limit: limit);
+    return rows.map(Food.fromDb).toList();
+  }
+
+  Future<bool> isFavorite(Food food) async {
+    final db = await _db.database;
+    final rows = await db.query('favorites',
+        where: 'source = ? AND source_id = ?',
+        whereArgs: [food.source, food.sourceId],
+        limit: 1);
+    return rows.isNotEmpty;
+  }
+
+  Future<void> setFavorite(Food food, bool favorite) async {
+    final db = await _db.database;
+    if (favorite) {
+      await db.insert(
+        'favorites',
+        {
+          'source': food.source,
+          'source_id': food.sourceId,
+          'name': food.name,
+          'brand': food.brand,
+          'kcal': food.per100g.kcal,
+          'protein': food.per100g.protein,
+          'carbs': food.per100g.carbs,
+          'fat': food.per100g.fat,
+          'servings':
+              jsonEncode(food.servings.map((e) => e.toMap()).toList()),
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } else {
+      await db.delete('favorites',
+          where: 'source = ? AND source_id = ?',
+          whereArgs: [food.source, food.sourceId]);
+    }
   }
 }
