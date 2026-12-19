@@ -110,7 +110,7 @@ class AdaptiveEngine {
         meanIntake != null;
 
     final expenditure =
-        enoughData ? (meanIntake! - slope! * kcalPerKg) : settings.seedTdee;
+        enoughData ? (meanIntake - slope * kcalPerKg) : settings.seedTdee;
 
     return AdaptiveResult(
       expenditure: expenditure,

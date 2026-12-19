@@ -9,6 +9,7 @@ import 'data/weight_repository.dart';
 import 'services/health_service.dart';
 import 'state/diary_provider.dart';
 import 'state/goals_provider.dart';
+import 'state/settings_provider.dart';
 import 'state/weight_provider.dart';
 import 'theme.dart';
 import 'ui/home_screen.dart';
@@ -47,6 +48,7 @@ class MacroApp extends StatelessWidget {
           ),
         ),
         ChangeNotifierProvider(create: (_) => WeightProvider(weightRepository)),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
       child: MaterialApp(
         title: 'Macro Tracker',

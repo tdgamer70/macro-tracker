@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/units.dart';
 import '../../models/weight_entry.dart';
 import '../../services/health_service.dart';
+import '../../state/settings_provider.dart';
 import '../../state/weight_provider.dart';
 import '../../theme.dart';
 import '../../util/dates.dart';
@@ -10,15 +12,19 @@ import '../../util/dates.dart';
 class WeightScreen extends StatelessWidget {
   const WeightScreen({super.key});
 
-  Future<void> _addWeight(BuildContext context) async {
+  Future<void> _addWeight(BuildContext context, WeightUnit unit) async {
     final provider = context.read<WeightProvider>();
-    final kg = await showDialog<double>(
+    final latestKg = provider.latest?.kg;
+    final value = await showDialog<double>(
       context: context,
-      builder: (_) => _WeightDialog(initial: provider.latest?.kg),
+      builder: (_) => _WeightDialog(
+        unit: unit,
+        initial: latestKg == null ? null : unit.fromKg(latestKg),
+      ),
     );
-    if (kg != null && kg > 0) {
+    if (value != null && value > 0) {
       await provider.upsert(
-        WeightEntry(date: dayKey(DateTime.now()), kg: kg),
+        WeightEntry(date: dayKey(DateTime.now()), kg: unit.toKg(value)),
       );
     }
   }
@@ -45,6 +51,7 @@ class WeightScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WeightProvider>();
+    final unit = context.watch<SettingsProvider>().weightUnit;
     final theme = Theme.of(context);
     final entries = provider.entries;
 
@@ -52,6 +59,23 @@ class WeightScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Weight'),
         actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: SegmentedButton<WeightUnit>(
+              segments: const [
+                ButtonSegment(value: WeightUnit.kg, label: Text('kg')),
+                ButtonSegment(value: WeightUnit.lb, label: Text('lb')),
+              ],
+              selected: {unit},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) =>
+                  context.read<SettingsProvider>().setWeightUnit(s.first),
+              style: const ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
           IconButton(
             tooltip: 'Sync from Health',
             icon: const Icon(Icons.sync),
@@ -60,7 +84,7 @@ class WeightScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addWeight(context),
+        onPressed: () => _addWeight(context, unit),
         backgroundColor: AppColors.seed,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
@@ -93,7 +117,7 @@ class WeightScreen extends StatelessWidget {
                                   style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.outline)),
                               Text(
-                                '${provider.latest!.kg.toStringAsFixed(1)} kg',
+                                unit.format(provider.latest!.kg),
                                 style: theme.textTheme.headlineSmall
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
@@ -101,7 +125,7 @@ class WeightScreen extends StatelessWidget {
                           ),
                           const Spacer(),
                           Text(
-                            '${provider.latest!.lb.toStringAsFixed(1)} lb',
+                            unit.other.format(provider.latest!.kg),
                             style: theme.textTheme.titleMedium?.copyWith(
                                 color: theme.colorScheme.outline),
                           ),
@@ -122,9 +146,9 @@ class WeightScreen extends StatelessWidget {
                     ),
                     onDismissed: (_) => provider.delete(e.id!),
                     child: ListTile(
-                      title: Text('${e.kg.toStringAsFixed(1)} kg'),
+                      title: Text(unit.format(e.kg)),
                       subtitle: Text(prettyDay(e.date)),
-                      trailing: Text('${e.lb.toStringAsFixed(1)} lb',
+                      trailing: Text(unit.other.format(e.kg),
                           style: TextStyle(color: theme.colorScheme.outline)),
                     ),
                   ),
@@ -135,7 +159,8 @@ class WeightScreen extends StatelessWidget {
 }
 
 class _WeightDialog extends StatefulWidget {
-  const _WeightDialog({this.initial});
+  const _WeightDialog({required this.unit, this.initial});
+  final WeightUnit unit;
   final double? initial;
 
   @override
@@ -161,7 +186,7 @@ class _WeightDialogState extends State<_WeightDialog> {
         controller: _controller,
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(suffixText: 'kg'),
+        decoration: InputDecoration(suffixText: widget.unit.label),
       ),
       actions: [
         TextButton(

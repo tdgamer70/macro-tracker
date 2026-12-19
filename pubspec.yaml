@@ -15,6 +15,7 @@ dependencies:
   path: ^1.9.0            # db path join
   provider: ^6.1.2        # simple state management (ChangeNotifier)
   intl: ^0.19.0           # date formatting
+  shared_preferences: ^2.3.2  # tiny key-value store for app prefs (unit choice)
   mobile_scanner: ^5.2.3  # live camera barcode scanning (ML Kit). Works on
   #   physical iOS devices + Android. NOTE: Google MLKit has NO arm64
   #   iOS-SIMULATOR slice, so with this enabled the app won't run on Apple
