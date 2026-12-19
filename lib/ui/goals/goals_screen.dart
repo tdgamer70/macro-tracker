@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../models/adaptive.dart';
 import '../../models/goals.dart';
+import '../../models/units.dart';
 import '../../state/goals_provider.dart';
+import '../../state/settings_provider.dart';
 import '../../theme.dart';
 
 class GoalsScreen extends StatefulWidget {
@@ -21,14 +23,23 @@ class _GoalsScreenState extends State<GoalsScreen> {
   final _fat = TextEditingController();
   bool _manualTouched = false;
 
-  // Adaptive-mode local state
-  double _goalRate = AdaptiveSettings.defaults.goalRateKgPerWeek;
-  double _proteinPerKg = AdaptiveSettings.defaults.proteinPerKg;
+  // Adaptive-mode local state (held in the user's display unit)
+  double _goalRate = -0.5; // weight change per week, display unit
+  double _proteinPer = 1.8; // protein g per unit of bodyweight, display unit
   final _seed = TextEditingController();
   bool _adaptiveTouched = false;
+  WeightUnit? _lastUnit;
 
-  static const _rateOptions = <double>[-0.75, -0.5, -0.25, 0, 0.25, 0.5];
-  static const _proteinOptions = <double>[1.4, 1.6, 1.8, 2.0, 2.2];
+  // Presets per unit. Rate = weight change / week; protein = g / unit bodyweight.
+  static const _rateKg = <double>[-0.75, -0.5, -0.25, 0, 0.25, 0.5];
+  static const _rateLb = <double>[-2.0, -1.5, -1.0, -0.5, 0, 0.5, 1.0];
+  static const _proteinKg = <double>[1.4, 1.6, 1.8, 2.0, 2.2];
+  static const _proteinLb = <double>[0.6, 0.7, 0.8, 0.9, 1.0];
+
+  List<double> _rateOptions(WeightUnit u) =>
+      u == WeightUnit.kg ? _rateKg : _rateLb;
+  List<double> _proteinOptions(WeightUnit u) =>
+      u == WeightUnit.kg ? _proteinKg : _proteinLb;
 
   @override
   void dispose() {
@@ -52,59 +63,93 @@ class _GoalsScreenState extends State<GoalsScreen> {
     set(_fat, g.fat);
   }
 
-  void _syncAdaptive(AdaptiveSettings a) {
+  void _syncAdaptive(AdaptiveSettings a, WeightUnit unit) {
     if (_adaptiveTouched) return;
-    _goalRate = _rateOptions.contains(a.goalRateKgPerWeek)
-        ? a.goalRateKgPerWeek
-        : -0.5;
-    _proteinPerKg =
-        _proteinOptions.contains(a.proteinPerKg) ? a.proteinPerKg : 1.8;
+    _goalRate =
+        _nearest(unit.fromKg(a.goalRateKgPerWeek), _rateOptions(unit));
+    _proteinPer = _nearest(
+        unit.perBodyweightFromKg(a.proteinPerKg), _proteinOptions(unit));
     final s = a.seedTdee.round().toString();
     if (_seed.text != s) _seed.text = s;
   }
 
+  static double _nearest(double v, List<double> options) {
+    var best = options.first;
+    var bestDist = (v - best).abs();
+    for (final o in options) {
+      final d = (v - o).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        best = o;
+      }
+    }
+    return best;
+  }
+
   double _num(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
 
-  String _rateLabel(double r) {
+  /// Trim trailing zeros: 0.50 -> "0.5", 1.00 -> "1", 0.75 -> "0.75".
+  static String _n(double v) =>
+      v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+  String _rateLabel(double r, WeightUnit unit) {
     if (r == 0) return 'Maintain weight';
     final verb = r < 0 ? 'Lose' : 'Gain';
-    return '$verb ${r.abs()} kg / week';
+    return '$verb ${_n(r.abs())} ${unit.label} / week';
   }
 
   @override
   Widget build(BuildContext context) {
     final gp = context.watch<GoalsProvider>();
-    if (!_adaptiveTouched) _syncAdaptive(gp.adaptive);
+    final unit = context.watch<SettingsProvider>().weightUnit;
+
+    // Re-express adaptive inputs when the unit changes (toggled on Weight tab).
+    if (_lastUnit != unit) {
+      _lastUnit = unit;
+      _adaptiveTouched = false;
+    }
+    if (!_adaptiveTouched) _syncAdaptive(gp.adaptive, unit);
     if (!gp.adaptiveEnabled && !_manualTouched) _syncManual(gp.goals);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Goals')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: SwitchListTile(
-              value: gp.adaptiveEnabled,
-              onChanged: (v) {
-                _manualTouched = false;
-                gp.setEnabled(v);
-              },
-              activeColor: AppColors.seed,
-              title: const Text('Adaptive targets'),
-              subtitle: const Text(
-                'Auto-adjust calories & macros from your weight trend + intake',
+      // Tapping empty space or dragging the list dismisses the number keyboard,
+      // so the bottom nav bar is never left covered.
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            Card(
+              child: SwitchListTile(
+                value: gp.adaptiveEnabled,
+                onChanged: (v) {
+                  FocusScope.of(context).unfocus();
+                  _manualTouched = false;
+                  gp.setEnabled(v);
+                },
+                activeColor: AppColors.seed,
+                title: const Text('Adaptive targets'),
+                subtitle: const Text(
+                  'Auto-adjust calories & macros from your weight trend + intake',
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          if (gp.adaptiveEnabled) ..._adaptive(gp) else ..._manual(gp),
-        ],
+            const SizedBox(height: 12),
+            if (gp.adaptiveEnabled)
+              ..._adaptive(gp, unit)
+            else
+              ..._manual(gp),
+          ],
+        ),
       ),
     );
   }
 
   // ---- Adaptive mode ----
-  List<Widget> _adaptive(GoalsProvider gp) {
+  List<Widget> _adaptive(GoalsProvider gp, WeightUnit unit) {
     final theme = Theme.of(context);
     final result = gp.adaptiveResult;
     final learning = result?.isLearning ?? true;
@@ -114,8 +159,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
         value: _goalRate,
         decoration: const InputDecoration(labelText: 'Goal'),
         items: [
-          for (final r in _rateOptions)
-            DropdownMenuItem(value: r, child: Text(_rateLabel(r))),
+          for (final r in _rateOptions(unit))
+            DropdownMenuItem(value: r, child: Text(_rateLabel(r, unit))),
         ],
         onChanged: (v) => setState(() {
           _adaptiveTouched = true;
@@ -124,15 +169,16 @@ class _GoalsScreenState extends State<GoalsScreen> {
       ),
       const SizedBox(height: 12),
       DropdownButtonFormField<double>(
-        value: _proteinPerKg,
+        value: _proteinPer,
         decoration: const InputDecoration(labelText: 'Protein target'),
         items: [
-          for (final p in _proteinOptions)
-            DropdownMenuItem(value: p, child: Text('$p g / kg bodyweight')),
+          for (final p in _proteinOptions(unit))
+            DropdownMenuItem(
+                value: p, child: Text('${_n(p)} g / ${unit.label} bodyweight')),
         ],
         onChanged: (v) => setState(() {
           _adaptiveTouched = true;
-          _proteinPerKg = v ?? _proteinPerKg;
+          _proteinPer = v ?? _proteinPer;
         }),
       ),
       const SizedBox(height: 12),
@@ -154,9 +200,10 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 final seed = double.tryParse(_seed.text.trim()) ??
                     gp.adaptive.seedTdee;
                 _adaptiveTouched = false;
+                FocusScope.of(context).unfocus();
                 gp.updateSettings(gp.adaptive.copyWith(
-                  goalRateKgPerWeek: _goalRate,
-                  proteinPerKg: _proteinPerKg,
+                  goalRateKgPerWeek: unit.toKg(_goalRate),
+                  proteinPerKg: unit.perBodyweightToKg(_proteinPer),
                   seedTdee: seed,
                 ));
               },
@@ -286,6 +333,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
       const SizedBox(height: 24),
       FilledButton(
         onPressed: () async {
+          FocusScope.of(context).unfocus();
           await gp.saveManual(Goals(
             kcal: _num(_kcal),
             protein: _num(_protein),
@@ -303,6 +351,11 @@ class _GoalsScreenState extends State<GoalsScreen> {
         ),
         child: const Text('Save goals'),
       ),
+      const SizedBox(height: 8),
+      Text('Tip: tap anywhere or swipe down to close the keyboard.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.outline)),
     ];
   }
 
@@ -313,6 +366,8 @@ class _GoalsScreenState extends State<GoalsScreen> {
       child: TextField(
         controller: c,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => FocusScope.of(context).unfocus(),
         onChanged: (_) {
           if (!_manualTouched) setState(() => _manualTouched = true);
         },

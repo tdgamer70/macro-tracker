@@ -20,6 +20,16 @@ enum WeightUnit {
   String format(double kg, {int digits = 1}) =>
       '${fromKg(kg).toStringAsFixed(digits)} $label';
 
+  /// Convert a "per kg of bodyweight" quantity (e.g. protein g/kg) into a
+  /// "per this-unit of bodyweight" quantity. This is the inverse of [fromKg]:
+  /// a per-kg figure gets *smaller* when expressed per lb.
+  double perBodyweightFromKg(double perKg) =>
+      this == WeightUnit.kg ? perKg : perKg / _lbPerKg;
+
+  /// Convert a "per this-unit of bodyweight" quantity back to per kg.
+  double perBodyweightToKg(double value) =>
+      this == WeightUnit.kg ? value : value * _lbPerKg;
+
   static WeightUnit fromString(String? s) =>
       s == 'lb' ? WeightUnit.lb : WeightUnit.kg;
 }
