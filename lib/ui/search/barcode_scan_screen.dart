@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/food_repository.dart';
-import '../../models/food.dart';
-import '../../theme.dart';
 
-/// Barcode lookup.
+/// Live camera barcode scanning (mobile_scanner / ML Kit), resolved to a [Food]
+/// via Open Food Facts. Pops with the Food, or stays open if nothing is found so
+/// the user can try again.
 ///
-/// Live camera scanning (mobile_scanner / ML Kit) is disabled in this build
-/// because MLKit has no arm64 iOS-simulator slice. This screen lets you enter a
-/// barcode number and resolves it via Open Food Facts — which works everywhere,
-/// including the simulator. To restore the camera scanner for physical-device
-/// testing, see PLATFORM_SETUP.md ("Re-enable camera barcode scanning").
+/// Requires a real device (ML Kit has no arm64 iOS-simulator slice) and camera
+/// permission (see PLATFORM_SETUP.md). To fall back to manual entry for
+/// simulator testing, comment out `mobile_scanner` in pubspec.yaml and restore
+/// the manual-entry version of this screen.
 class BarcodeScanScreen extends StatefulWidget {
   const BarcodeScanScreen({super.key});
 
@@ -20,9 +20,11 @@ class BarcodeScanScreen extends StatefulWidget {
 }
 
 class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
-  final _controller = TextEditingController();
+  final _controller = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+  );
+  bool _handled = false;
   bool _looking = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -30,92 +32,81 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     super.dispose();
   }
 
-  Future<void> _lookup() async {
-    final code = _controller.text.trim();
-    if (code.isEmpty || _looking) return;
-    setState(() {
-      _looking = true;
-      _error = null;
-    });
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_handled) return;
+    final code = capture.barcodes.isNotEmpty
+        ? capture.barcodes.first.rawValue
+        : null;
+    if (code == null || code.isEmpty) return;
+
+    _handled = true;
+    setState(() => _looking = true);
+
     try {
       final food = await context.read<FoodRepository>().lookupBarcode(code);
       if (!mounted) return;
       if (food == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No product found for $code')),
+        );
         setState(() {
+          _handled = false;
           _looking = false;
-          _error = 'No product found for "$code"';
         });
         return;
       }
       Navigator.of(context).pop(food);
     } catch (_) {
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lookup failed. Try again.')),
+      );
       setState(() {
+        _handled = false;
         _looking = false;
-        _error = 'Lookup failed. Check your connection and try again.';
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Barcode')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      appBar: AppBar(
+        title: const Text('Scan barcode'),
+        actions: [
+          IconButton(
+            tooltip: 'Torch',
+            icon: const Icon(Icons.flash_on),
+            onPressed: () => _controller.toggleTorch(),
+          ),
+        ],
+      ),
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline,
-                      color: theme.colorScheme.outline, size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Live camera scanning runs on a physical iPhone. Here you '
-                      'can type a barcode number to test the Open Food Facts '
-                      'lookup.',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: theme.colorScheme.outline),
-                    ),
-                  ),
-                ],
+          MobileScanner(controller: _controller, onDetect: _onDetect),
+          if (_looking)
+            Container(
+              color: Colors.black54,
+              child: const Center(child: CircularProgressIndicator()),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 40,
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Point the camera at a product barcode',
+                  style: TextStyle(color: Colors.white),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _lookup(),
-            decoration: const InputDecoration(
-              labelText: 'Barcode number',
-              hintText: 'e.g. 3017620422003',
-              prefixIcon: Icon(Icons.qr_code_2),
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: AppColors.fat)),
-          ],
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _looking ? null : _lookup,
-            icon: _looking
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.search),
-            label: const Text('Look up'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              backgroundColor: AppColors.seed,
             ),
           ),
         ],
