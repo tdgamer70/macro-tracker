@@ -5,8 +5,10 @@ import '../models/food.dart';
 
 /// Client for USDA FoodData Central (public domain, free API).
 ///
-/// Get a free key at https://fdc.nal.usda.gov/api-key-signup.html and pass it:
-///   flutter run --dart-define=USDA_API_KEY=your_key
+/// Get a free key at https://fdc.nal.usda.gov/api-key-signup.html. Put it in the
+/// gitignored env.json (copy env.example.json) and run with:
+///   flutter run --dart-define-from-file=env.json
+/// Or pass it inline: flutter run --dart-define=USDA_API_KEY=your_key
 /// Without one it falls back to DEMO_KEY (heavily rate-limited: ~30 req/hour).
 class UsdaApi {
   UsdaApi({http.Client? client}) : _client = client ?? http.Client();

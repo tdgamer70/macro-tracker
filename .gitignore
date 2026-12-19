@@ -21,3 +21,6 @@ pubspec.lock
 /macos/
 /linux/
 /windows/
+
+# Secrets / local config (keys live here, never committed)
+env.json
