@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'data/adaptive_repository.dart';
 import 'data/diary_repository.dart';
 import 'data/food_repository.dart';
 import 'data/goals_repository.dart';
@@ -19,6 +20,7 @@ class MacroApp extends StatelessWidget {
     required this.diaryRepository,
     required this.goalsRepository,
     required this.weightRepository,
+    required this.adaptiveRepository,
     required this.healthService,
   });
 
@@ -26,6 +28,7 @@ class MacroApp extends StatelessWidget {
   final DiaryRepository diaryRepository;
   final GoalsRepository goalsRepository;
   final WeightRepository weightRepository;
+  final AdaptiveRepository adaptiveRepository;
   final HealthService healthService;
 
   @override
@@ -35,7 +38,14 @@ class MacroApp extends StatelessWidget {
         Provider<FoodRepository>.value(value: foodRepository),
         Provider<HealthService>.value(value: healthService),
         ChangeNotifierProvider(create: (_) => DiaryProvider(diaryRepository)),
-        ChangeNotifierProvider(create: (_) => GoalsProvider(goalsRepository)),
+        ChangeNotifierProvider(
+          create: (_) => GoalsProvider(
+            goalsRepository,
+            adaptiveRepository,
+            diaryRepository,
+            weightRepository,
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => WeightProvider(weightRepository)),
       ],
       child: MaterialApp(

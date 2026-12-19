@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../models/adaptive.dart';
 import '../models/goals.dart';
 
 /// Opens and owns the single local SQLite database (the app's source of truth).
@@ -17,11 +18,12 @@ class AppDatabase {
     final path = p.join(dir, 'macro_tracker.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _create,
+      onUpgrade: _upgrade,
     );
   }
 
@@ -81,5 +83,28 @@ class AppDatabase {
         created_at INTEGER NOT NULL
       )
     ''');
+
+    await _createAdaptive(db);
+  }
+
+  /// Migrations for existing installs.
+  Future<void> _upgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createAdaptive(db);
+    }
+  }
+
+  Future<void> _createAdaptive(Database db) async {
+    await db.execute('''
+      CREATE TABLE adaptive (
+        id             INTEGER PRIMARY KEY,
+        enabled        INTEGER NOT NULL,
+        goal_rate      REAL NOT NULL,
+        protein_per_kg REAL NOT NULL,
+        fat_pct        REAL NOT NULL,
+        seed_tdee      REAL NOT NULL
+      )
+    ''');
+    await db.insert('adaptive', AdaptiveSettings.defaults.toDb());
   }
 }

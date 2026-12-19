@@ -29,6 +29,25 @@ class DiaryRepository {
     await db.delete('diary_entries', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Total kcal consumed per day over an inclusive date range (yyyy-MM-dd).
+  /// Feeds the adaptive engine. kcal column is per-100g, grams is the amount.
+  Future<Map<String, double>> dailyIntakeTotals({
+    required String from,
+    required String to,
+  }) async {
+    final db = await _db.database;
+    final rows = await db.rawQuery(
+      'SELECT date, SUM(kcal * grams / 100.0) AS total '
+      'FROM diary_entries WHERE date >= ? AND date <= ? GROUP BY date',
+      [from, to],
+    );
+    final map = <String, double>{};
+    for (final r in rows) {
+      map[r['date'] as String] = (r['total'] as num?)?.toDouble() ?? 0;
+    }
+    return map;
+  }
+
   /// Phase-3 friction killer groundwork: copy every entry from one day to
   /// another (one-tap "re-log yesterday").
   Future<void> copyDay({required String from, required String to}) async {
