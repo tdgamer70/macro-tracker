@@ -207,9 +207,30 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     }
     if (_results.isEmpty) return _noResults(query);
     return ListView.separated(
-      itemCount: _results.length,
+      itemCount: _results.length + 1,
       separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (_, i) => _foodTile(_results[i]),
+      itemBuilder: (_, i) {
+        if (i == _results.length) return _resultsFooter(query);
+        return _foodTile(_results[i]);
+      },
+    );
+  }
+
+  /// Appended under a populated results list for when the right item isn't here.
+  Widget _resultsFooter(String query) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+      child: Column(
+        children: [
+          Text("Not seeing what you're looking for?",
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.outline)),
+          const SizedBox(height: 12),
+          _fallbackButtons(query),
+        ],
+      ),
     );
   }
 
@@ -234,6 +255,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
               theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
         ),
         const SizedBox(height: 20),
+        _fallbackButtons(query),
+      ],
+    );
+  }
+
+  /// The two fallbacks for "can't find it": manual entry + report missing.
+  Widget _fallbackButtons(String query) {
+    return Column(
+      children: [
         FilledButton.icon(
           onPressed: () => _addManually(prefill: query),
           icon: const Icon(Icons.edit_note),
