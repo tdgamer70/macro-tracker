@@ -43,6 +43,18 @@ class FoodRepository {
 
   Future<Food?> lookupBarcode(String barcode) => _off.lookupBarcode(barcode);
 
+  /// Queue a report that the search couldn't find [query], so popular missing
+  /// foods can be added to the shared database later (synced once cloud lands).
+  Future<void> reportMissingFood(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    final db = await _db.database;
+    await db.insert('missing_foods', {
+      'query': trimmed,
+      'created_at': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
   /// Foods logged/cached recently, for fast re-logging.
   Future<List<Food>> recents({int limit = 25}) async {
     final db = await _db.database;

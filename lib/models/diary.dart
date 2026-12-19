@@ -22,6 +22,10 @@ class FoodEntry {
   final Nutrients per100g;
   final int? foodId;
 
+  /// How the portion is shown in the diary, e.g. "1 serving" for a manual
+  /// entry. When null the row falls back to "<grams> g".
+  final String? servingLabel;
+
   FoodEntry({
     this.id,
     required this.date,
@@ -31,6 +35,7 @@ class FoodEntry {
     required this.grams,
     required this.per100g,
     this.foodId,
+    this.servingLabel,
   });
 
   /// Actual nutrients for the amount eaten.
@@ -46,6 +51,7 @@ class FoodEntry {
         grams: grams ?? this.grams,
         per100g: per100g,
         foodId: foodId,
+        servingLabel: servingLabel,
       );
 
   Map<String, dynamic> toDb() => {
@@ -61,6 +67,7 @@ class FoodEntry {
         'fat': per100g.fat,
         'food_id': foodId,
         'created_at': DateTime.now().millisecondsSinceEpoch,
+        'serving_label': servingLabel,
       };
 
   factory FoodEntry.fromDb(Map<String, dynamic> m) => FoodEntry(
@@ -77,6 +84,7 @@ class FoodEntry {
           fat: (m['fat'] as num).toDouble(),
         ),
         foodId: m['food_id'] as int?,
+        servingLabel: m['serving_label'] as String?,
       );
 
   /// Build an entry from a picked [food], a [serving] choice and a [quantity].

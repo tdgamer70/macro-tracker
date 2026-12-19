@@ -112,7 +112,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(16),
         children: [
           Text(food.name,
@@ -132,6 +136,8 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   controller: _qtyController,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   decoration: const InputDecoration(labelText: 'Quantity'),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -213,6 +219,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

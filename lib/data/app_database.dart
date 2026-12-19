@@ -18,7 +18,7 @@ class AppDatabase {
     final path = p.join(dir, 'macro_tracker.db');
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -58,7 +58,8 @@ class AppDatabase {
         carbs      REAL NOT NULL,
         fat        REAL NOT NULL,
         food_id    INTEGER,
-        created_at INTEGER NOT NULL
+        created_at INTEGER NOT NULL,
+        serving_label TEXT
       )
     ''');
     await db.execute(
@@ -86,6 +87,7 @@ class AppDatabase {
 
     await _createAdaptive(db);
     await _createPhase3(db);
+    await _createMissingFoods(db);
   }
 
   /// Migrations for existing installs.
@@ -96,6 +98,23 @@ class AppDatabase {
     if (oldVersion < 3) {
       await _createPhase3(db);
     }
+    if (oldVersion < 4) {
+      await db.execute(
+          'ALTER TABLE diary_entries ADD COLUMN serving_label TEXT');
+      await _createMissingFoods(db);
+    }
+  }
+
+  /// Phase 3.5: queued reports of foods the search couldn't find, so popular
+  /// ones can be added to the shared database later.
+  Future<void> _createMissingFoods(Database db) async {
+    await db.execute('''
+      CREATE TABLE missing_foods (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        query      TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createAdaptive(Database db) async {

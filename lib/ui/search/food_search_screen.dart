@@ -8,6 +8,7 @@ import '../../models/diary.dart';
 import '../../models/food.dart';
 import 'barcode_scan_screen.dart';
 import 'food_detail_screen.dart';
+import 'manual_entry_screen.dart';
 import 'recipe_builder_screen.dart';
 
 class FoodSearchScreen extends StatefulWidget {
@@ -23,7 +24,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   final _controller = TextEditingController();
   Timer? _debounce;
   bool _loading = false;
-  String? _error;
+  bool _failed = false;
   List<Food> _results = [];
   List<Food> _recents = [];
   List<Food> _favorites = [];
@@ -65,14 +66,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (query.isEmpty) {
       setState(() {
         _results = [];
-        _error = null;
+        _failed = false;
         _loading = false;
       });
       return;
     }
     setState(() {
       _loading = true;
-      _error = null;
+      _failed = false;
     });
     try {
       final results = await _repo.search(query);
@@ -80,13 +81,12 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       setState(() {
         _results = results;
         _loading = false;
-        if (results.isEmpty) _error = 'No matches for "$query"';
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Search failed. Check your connection and try again.';
+        _failed = true;
       });
     }
   }
@@ -95,7 +95,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => FoodDetailScreen(food: food, meal: widget.meal),
     ));
-    _loadLibrary(); // favorites / recents may have changed
+    _loadLibrary();
   }
 
   Future<void> _scanBarcode() async {
@@ -109,7 +109,24 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => RecipeBuilderScreen(meal: widget.meal),
     ));
-    _loadLibrary(); // the new recipe shows up as a custom food
+    _loadLibrary();
+  }
+
+  Future<void> _addManually({String? prefill}) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =>
+          ManualEntryScreen(meal: widget.meal, prefillName: prefill),
+    ));
+    _loadLibrary();
+  }
+
+  Future<void> _reportMissing(String query) async {
+    await _repo.reportMissingFood(query);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text('Thanks — noted "$query" so we can add it later.')),
+    );
   }
 
   @override
@@ -121,14 +138,29 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         title: Text('Add to ${widget.meal.label}'),
         actions: [
           IconButton(
-            tooltip: 'Create recipe',
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: _createRecipe,
-          ),
-          IconButton(
             tooltip: 'Scan barcode',
             icon: const Icon(Icons.barcode_reader),
             onPressed: _scanBarcode,
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'recipe') _createRecipe();
+              if (v == 'manual') _addManually();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'recipe',
+                child: ListTile(
+                    leading: Icon(Icons.menu_book_outlined),
+                    title: Text('Create a recipe')),
+              ),
+              PopupMenuItem(
+                value: 'manual',
+                child: ListTile(
+                    leading: Icon(Icons.edit_note),
+                    title: Text('Add macros manually')),
+              ),
+            ],
           ),
         ],
       ),
@@ -158,14 +190,6 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             ),
           ),
           if (_loading) const LinearProgressIndicator(),
-          if (_error != null && !showLibrary)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(_error!,
-                  textAlign: TextAlign.center,
-                  style:
-                      TextStyle(color: Theme.of(context).colorScheme.outline)),
-            ),
           Expanded(
             child: showLibrary ? _library() : _searchResults(),
           ),
@@ -175,6 +199,13 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   Widget _searchResults() {
+    final query = _controller.text.trim();
+    if (_loading) return const SizedBox.shrink();
+    if (_failed) {
+      return _centered(
+          'Search failed. Check your connection and try again.');
+    }
+    if (_results.isEmpty) return _noResults(query);
     return ListView.separated(
       itemCount: _results.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -182,18 +213,59 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     );
   }
 
-  Widget _library() {
-    if (_favorites.isEmpty && _recents.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            'Search for a food, scan a barcode,\nor build a recipe to get started.',
+  /// Shown when a search returns nothing: offer the two fallbacks.
+  Widget _noResults(String query) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+      children: [
+        Icon(Icons.search_off,
+            size: 40, color: theme.colorScheme.outline),
+        const SizedBox(height: 12),
+        Text('No matches for "$query"',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.outline),
-          ),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          "It might not be in the database yet — but you can still log it.",
+          textAlign: TextAlign.center,
+          style:
+              theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+        ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: () => _addManually(prefill: query),
+          icon: const Icon(Icons.edit_note),
+          label: const Text('Add these macros manually'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _reportMissing(query),
+          icon: const Icon(Icons.flag_outlined),
+          label: const Text('Report it missing'),
+          style:
+              OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        ),
+      ],
+    );
+  }
+
+  Widget _centered(String text) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(text,
+              textAlign: TextAlign.center,
+              style:
+                  TextStyle(color: Theme.of(context).colorScheme.outline)),
         ),
       );
+
+  Widget _library() {
+    if (_favorites.isEmpty && _recents.isEmpty) {
+      return _centered(
+          'Search for a food, scan a barcode,\nor build a recipe to get started.');
     }
     return ListView(
       children: [

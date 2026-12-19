@@ -193,7 +193,8 @@ class _MealSection extends StatelessWidget {
                       dense: true,
                       title: Text(e.name,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${e.grams.round()} g'
+                      subtitle: Text(
+                          '${e.servingLabel ?? '${e.grams.round()} g'}'
                           '${e.brand != null ? ' · ${e.brand}' : ''}'),
                       trailing: gentle
                           ? null
