@@ -51,9 +51,16 @@ works in development before this is deployed.
 
 ## Model / cost
 
-Defaults to `claude-opus-5-5` for the best estimates. For high request volume,
-set `MODEL=claude-sonnet-5-5` (cheaper) or `MODEL=claude-haiku-5-5` (cheapest)
-and re-check accuracy on your own meals.
+Defaults to **`claude-haiku-5-5`** (~$0.10 / $0.50 per MTok) — roughly **40× cheaper
+than Opus**, about **$0.0003–0.0004 per photo** (~2,500–3,000 photos per $1). The
+whole pipeline is built so a cheap model is enough: scale hints, your context
+note, hidden-fat prompting, an editable draft, and a calibration loop that learns
+and removes systematic bias. The model only has to get in the right neighbourhood;
+the app does the rest.
+
+Trade cost for a little more raw accuracy by setting `MODEL=claude-sonnet-5-5`
+(~$2 / $10) or `MODEL=claude-opus-5-5` (~$4 / $20). To *prove* which tier you
+need, run a small A/B against weighed meals rather than guessing.
 
 ## Request / response
 

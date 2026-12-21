@@ -37,10 +37,13 @@ import anthropic
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-# Default to the current flagship for best estimates. For high request volume,
-# claude-sonnet-5-5 (cheaper) or claude-haiku-5-5 (cheapest) are reasonable
-# trade-offs — set MODEL to switch.
-MODEL = os.environ.get("MODEL", "claude-opus-5-5")
+# Default to Haiku: ~40x cheaper than Opus and a current-gen vision model. This
+# task is heavily scaffolded (scale hints, user context, hidden-fat prompting,
+# an editable draft, and a per-user calibration loop that corrects systematic
+# bias), so the raw model's ceiling barely moves the end result — a cheaper
+# model is the right call. Set MODEL=claude-sonnet-5-5 or claude-opus-5-5 to
+# trade cost for a bit more raw accuracy.
+MODEL = os.environ.get("MODEL", "claude-haiku-5-5")
 PROXY_TOKEN = os.environ.get("PROXY_TOKEN", "")
 
 client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY / ant auth login
