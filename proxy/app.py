@@ -31,6 +31,7 @@ Point the app at it:
 import json
 import os
 import re
+from typing import Optional
 
 import anthropic
 from fastapi import FastAPI, Header, HTTPException
@@ -80,10 +81,10 @@ any food, return {"items":[],"note":"reason"}.
 
 class RecognizeRequest(BaseModel):
     mode: str
-    text: str | None = None
-    image_base64: str | None = None
-    context: str | None = None
-    scale_hint: str | None = None
+    text: Optional[str] = None
+    image_base64: Optional[str] = None
+    context: Optional[str] = None
+    scale_hint: Optional[str] = None
 
 
 def _build_user_content(req: RecognizeRequest) -> list:
@@ -131,7 +132,7 @@ def _parse_items(raw: str) -> dict:
 
 
 @app.post("/recognize")
-def recognize(req: RecognizeRequest, authorization: str | None = Header(None)):
+def recognize(req: RecognizeRequest, authorization: Optional[str] = Header(None)):
     if PROXY_TOKEN:
         if authorization != f"Bearer {PROXY_TOKEN}":
             raise HTTPException(401, "unauthorized")

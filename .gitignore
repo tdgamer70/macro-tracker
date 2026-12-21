@@ -24,3 +24,8 @@ pubspec.lock
 
 # Secrets / local config (keys live here, never committed)
 env.json
+
+# Proxy local env
+proxy/.venv/
+__pycache__/
+*.pyc

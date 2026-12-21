@@ -13,11 +13,22 @@ review screen lets the user edit. The prompt is the real IP: it forces portion
 calibration from a scale hint, insists on counting hidden cooking fats, and uses
 the user's context note as ground truth.
 
-## Run it
+## Run it (local, for a dev phone on the same Wi-Fi)
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...     # create at console.anthropic.com
+./proxy/run.sh                          # makes a venv, installs deps, serves 0.0.0.0:8000
+```
+
+`run.sh` prints the LAN URL to point the app at (e.g. `http://10.0.0.197:8000/recognize`).
+On Python < 3.10 it automatically pins `anthropic<1` (same Messages/vision API,
+so `app.py` is unchanged). macOS may ask to allow incoming connections — allow it.
+
+Manual equivalent:
 
 ```bash
 cd proxy
-pip install -r requirements.txt
+pip install -r requirements.txt       # Python 3.10+; else: pip install "anthropic<1" fastapi "uvicorn[standard]"
 export ANTHROPIC_API_KEY=sk-ant-...     # or run `ant auth login` once
 export PROXY_TOKEN=some-shared-secret   # optional; require callers to send it
 uvicorn app:app --host 0.0.0.0 --port 8000
