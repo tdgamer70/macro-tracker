@@ -8,6 +8,7 @@ import 'data/goals_repository.dart';
 import 'data/meal_repository.dart';
 import 'data/recipe_repository.dart';
 import 'data/weight_repository.dart';
+import 'services/ai_recognizer.dart';
 import 'services/health_service.dart';
 import 'state/diary_provider.dart';
 import 'state/goals_provider.dart';
@@ -27,6 +28,7 @@ class MacroApp extends StatelessWidget {
     required this.adaptiveRepository,
     required this.mealRepository,
     required this.recipeRepository,
+    required this.aiRecognizer,
     required this.healthService,
   });
 
@@ -37,6 +39,7 @@ class MacroApp extends StatelessWidget {
   final AdaptiveRepository adaptiveRepository;
   final MealRepository mealRepository;
   final RecipeRepository recipeRepository;
+  final AiFoodRecognizer aiRecognizer;
   final HealthService healthService;
 
   @override
@@ -45,6 +48,7 @@ class MacroApp extends StatelessWidget {
       providers: [
         Provider<FoodRepository>.value(value: foodRepository),
         Provider<RecipeRepository>.value(value: recipeRepository),
+        Provider<AiFoodRecognizer>.value(value: aiRecognizer),
         Provider<HealthService>.value(value: healthService),
         ChangeNotifierProvider(create: (_) => DiaryProvider(diaryRepository)),
         ChangeNotifierProvider(

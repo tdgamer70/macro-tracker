@@ -54,6 +54,12 @@ class DiaryProvider extends ChangeNotifier {
     await load();
   }
 
+  /// Log several entries at once (e.g. a confirmed AI draft).
+  Future<void> addEntries(List<FoodEntry> entries) async {
+    await _repo.addAll(entries);
+    await load();
+  }
+
   /// The user's typical portion (grams) of a food, from their own history.
   Future<double?> typicalGrams({int? foodId, required String name}) =>
       _repo.typicalGrams(foodId: foodId, name: name);

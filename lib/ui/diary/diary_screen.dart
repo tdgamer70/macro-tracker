@@ -8,6 +8,7 @@ import '../../state/goals_provider.dart';
 import '../../state/meal_provider.dart';
 import '../../state/settings_provider.dart';
 import '../../theme.dart';
+import '../ai/ai_log.dart';
 import '../search/food_search_screen.dart';
 import '../widgets/macro_summary.dart';
 
@@ -38,6 +39,11 @@ class DiaryScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'AI log (photo / describe)',
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () => startAiLog(context),
+          ),
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'relog') {
