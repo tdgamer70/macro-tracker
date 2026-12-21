@@ -1,4 +1,5 @@
 import '../models/diary.dart';
+import '../util/stats.dart';
 import 'app_database.dart';
 
 class DiaryRepository {
@@ -38,6 +39,29 @@ class DiaryRepository {
   Future<void> delete(int id) async {
     final db = await _db.database;
     await db.delete('diary_entries', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// The user's typical portion (grams) of a food, learned from their own
+  /// history — the median of recent real log amounts for it. Manual entries
+  /// (which have a serving_label and a synthetic grams value) are excluded so
+  /// they can't skew the estimate. Returns null if there's no history yet.
+  Future<double?> typicalGrams({int? foodId, required String name}) async {
+    final db = await _db.database;
+    final rows = foodId != null
+        ? await db.query('diary_entries',
+            columns: ['grams'],
+            where: 'food_id = ? AND serving_label IS NULL',
+            whereArgs: [foodId],
+            orderBy: 'id DESC',
+            limit: 15)
+        : await db.query('diary_entries',
+            columns: ['grams'],
+            where: 'name = ? AND serving_label IS NULL',
+            whereArgs: [name],
+            orderBy: 'id DESC',
+            limit: 15);
+    final grams = [for (final r in rows) (r['grams'] as num).toDouble()];
+    return median(grams);
   }
 
   /// Total kcal consumed per day over an inclusive date range (yyyy-MM-dd).

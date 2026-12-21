@@ -23,6 +23,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   final _qtyController = TextEditingController(text: '1');
   bool _saving = false;
   bool _favorite = false;
+  double? _usualGrams;
 
   @override
   void initState() {
@@ -30,11 +31,28 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     _serving = widget.food.servings.first;
     _meal = widget.meal;
     _loadFavorite();
+    _loadTypicalPortion();
   }
 
   Future<void> _loadFavorite() async {
     final fav = await context.read<FoodRepository>().isFavorite(widget.food);
     if (mounted) setState(() => _favorite = fav);
+  }
+
+  /// Anchor to history: pre-fill the amount the user usually logs for this food.
+  Future<void> _loadTypicalPortion() async {
+    final g = await context
+        .read<DiaryProvider>()
+        .typicalGrams(foodId: widget.food.id, name: widget.food.name);
+    if (!mounted || g == null || g <= 0) return;
+    final gramServing = widget.food.servings
+        .firstWhere((s) => s.grams == 1, orElse: () => _serving);
+    setState(() {
+      _serving = gramServing;
+      _qtyController.text =
+          g % 1 == 0 ? g.round().toString() : g.toStringAsFixed(1);
+      _usualGrams = g;
+    });
   }
 
   Future<void> _toggleFavorite() async {
@@ -159,6 +177,23 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
               ),
             ],
           ),
+          if (_usualGrams != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.history,
+                      size: 14, color: theme.colorScheme.outline),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                        'Pre-filled your usual ~${_usualGrams!.round()} g',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: theme.colorScheme.outline)),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 16),
 
           DropdownButtonFormField<MealType>(

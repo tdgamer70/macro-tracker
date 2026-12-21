@@ -54,6 +54,10 @@ class DiaryProvider extends ChangeNotifier {
     await load();
   }
 
+  /// The user's typical portion (grams) of a food, from their own history.
+  Future<double?> typicalGrams({int? foodId, required String name}) =>
+      _repo.typicalGrams(foodId: foodId, name: name);
+
   Future<void> deleteEntry(int id) async {
     await _repo.delete(id);
     await load();

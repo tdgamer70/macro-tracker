@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/food_repository.dart';
 import '../../models/diary.dart';
 import '../../models/food.dart';
 import '../../state/diary_provider.dart';
@@ -28,6 +29,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   final _qty = TextEditingController(text: '1');
   late MealType _meal = widget.meal;
   bool _saving = false;
+  bool _reuse = false;
 
   @override
   void dispose() {
@@ -78,15 +80,36 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     if (!_valid || _saving) return;
     setState(() => _saving = true);
     final diary = context.read<DiaryProvider>();
+    final name = _name.text.trim();
+
+    // Optionally save as a reusable custom food (its "1 serving" == these
+    // macros), so it shows up in search/recents next time.
+    int? foodId;
+    if (_reuse) {
+      final food = Food(
+        source: 'custom',
+        sourceId: 'manual:${DateTime.now().millisecondsSinceEpoch}',
+        name: name,
+        per100g: _perServing,
+        servings: const [ServingOption('1 serving', 100)],
+      );
+      try {
+        foodId = await context.read<FoodRepository>().cache(food);
+      } catch (_) {
+        foodId = null; // caching is best-effort; logging still works
+      }
+    }
+
     // per100g holds one serving's macros; grams = 100 × quantity makes
     // totals = perServing × quantity.
     final entry = FoodEntry(
       date: diary.selectedDate,
       meal: _meal,
-      name: _name.text.trim(),
+      name: name,
       grams: 100 * _quantity,
       per100g: _perServing,
       servingLabel: _servingLabel,
+      foodId: foodId,
     );
     await diary.addEntry(entry);
     if (!mounted) return;
@@ -191,7 +214,17 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _reuse,
+              activeColor: AppColors.seed,
+              onChanged: (v) => setState(() => _reuse = v),
+              title: const Text('Save to my foods for reuse'),
+              subtitle:
+                  const Text('Shows up in search & recents next time'),
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _valid && !_saving ? _add : null,
               icon: _saving
