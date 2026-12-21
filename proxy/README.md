@@ -15,10 +15,23 @@ the user's context note as ground truth.
 
 ## Run it (local, for a dev phone on the same Wi-Fi)
 
+Credential — either works (no API key required):
+
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...     # create at console.anthropic.com
-./proxy/run.sh                          # makes a venv, installs deps, serves 0.0.0.0:8000
+ant auth login        # browser sign-in, no key to manage (recommended)
+# ...or...
+export ANTHROPIC_API_KEY=sk-ant-...     # a key, if you prefer
 ```
+
+Then:
+
+```bash
+./proxy/run.sh          # makes a venv, installs deps, serves 0.0.0.0:8000
+```
+
+Run it from a shell with **no stale `ANTHROPIC_API_KEY`** set — a set key always
+wins over the sign-in, so a revoked one will break it. (A sign-in token lasts a
+few hours; if the proxy starts 401-ing after a long run, just restart it.)
 
 `run.sh` prints the LAN URL to point the app at (e.g. `http://10.0.0.197:8000/recognize`).
 On Python < 3.10 it automatically pins `anthropic<1` (same Messages/vision API,

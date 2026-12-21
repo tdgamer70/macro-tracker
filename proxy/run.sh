@@ -5,9 +5,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 PORT="${PORT:-8000}"
 
-if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -z "${ANTHROPIC_AUTH_TOKEN:-}" ]; then
-  echo "ERROR: no Anthropic credential found." >&2
-  echo "  export ANTHROPIC_API_KEY=sk-ant-...   (create one at console.anthropic.com)" >&2
+# Credential: an env key/token, OR an `ant auth login` sign-in (no key needed —
+# the anthropic SDK reads the sign-in profile automatically).
+if [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]; then
+  :
+elif command -v ant >/dev/null 2>&1 && ant auth status 2>/dev/null | grep -qi "logged in"; then
+  echo "Using 'ant auth login' sign-in (no API key)."
+else
+  echo "ERROR: no Anthropic credential." >&2
+  echo "  Run 'ant auth login' (browser sign-in, no key), or export ANTHROPIC_API_KEY=sk-ant-..." >&2
   exit 1
 fi
 
