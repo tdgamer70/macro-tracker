@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/diary.dart';
 import '../../models/draft_item.dart';
 import '../../models/food.dart';
+import '../../state/calibration_provider.dart';
 import '../../state/diary_provider.dart';
 import '../../theme.dart';
 
@@ -17,11 +18,15 @@ class AiReviewScreen extends StatefulWidget {
     required this.items,
     required this.meal,
     required this.sourceLabel,
+    this.calibrationFactor = 1.0,
   });
 
   final List<DraftItem> items;
   final MealType meal;
   final String sourceLabel;
+
+  /// The learned bias correction already applied to these portions (1.0 = none).
+  final double calibrationFactor;
 
   @override
   State<AiReviewScreen> createState() => _AiReviewScreenState();
@@ -68,6 +73,7 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
           grams: 14, // ~1 tbsp
           per100g: const Nutrients(kcal: 884, protein: 0, carbs: 0, fat: 100),
           confidence: 1,
+          fromAi: false, // user-added — must not feed the calibration loop
         );
         _items.add(_fatItem!);
       } else if (_fatItem != null) {
@@ -81,10 +87,13 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
     if (_items.isEmpty || _saving) return;
     setState(() => _saving = true);
     final diary = context.read<DiaryProvider>();
+    final calibration = context.read<CalibrationProvider>();
     final entries = [
       for (final i in _items) i.toEntry(date: diary.selectedDate, meal: _meal),
     ];
     await diary.addEntries(entries);
+    // Teach the calibrator: the AI's raw estimate vs. what was actually logged.
+    await calibration.recordConfirmed(_items);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -98,6 +107,8 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final total = _total;
+    final cal = widget.calibrationFactor;
+    final calPct = ((cal - 1) * 100).round();
 
     return Scaffold(
       appBar: AppBar(title: Text('Review ${widget.sourceLabel}')),
@@ -119,6 +130,19 @@ class _AiReviewScreenState extends State<AiReviewScreen> {
                 Expanded(
                   child: Text(
                       'Adjusted $_anchoredCount portion${_anchoredCount == 1 ? '' : 's'} to your usual amount.',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: AppColors.seed)),
+                ),
+              ]),
+            ],
+            if (cal != 1.0 && calPct != 0) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.tune, size: 14, color: AppColors.seed),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                      'Pre-adjusted portions ${calPct >= 0 ? '+' : ''}$calPct% to match your past corrections.',
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: AppColors.seed)),
                 ),

@@ -13,7 +13,15 @@ import '../models/food.dart';
 /// app never embeds it).
 abstract class AiFoodRecognizer {
   Future<List<DraftItem>> fromText(String description);
-  Future<List<DraftItem>> fromImage(Uint8List jpegBytes);
+
+  /// [context] is free-text the user adds at capture (hidden ingredients,
+  /// cooking method, "large portion"…). [scaleHint] is a portion-scale anchor
+  /// (a reference object in frame, or a LiDAR volume). Both sharpen the estimate.
+  Future<List<DraftItem>> fromImage(
+    Uint8List jpegBytes, {
+    String? context,
+    String? scaleHint,
+  });
 
   /// True when backed by a real endpoint (vs the offline mock).
   bool get isLive;
@@ -33,26 +41,46 @@ class MockAiRecognizer implements AiFoodRecognizer {
   }
 
   @override
-  Future<List<DraftItem>> fromImage(Uint8List jpegBytes) async {
+  Future<List<DraftItem>> fromImage(
+    Uint8List jpegBytes, {
+    String? context,
+    String? scaleHint,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
-    // Placeholder draft (lower confidence) until a vision endpoint is set.
-    return [
+    // Placeholder draft (lower confidence) until a vision endpoint is set. The
+    // mock still *reacts* to the user's context so the feature is demoable.
+    final ctx = (context ?? '').toLowerCase();
+    final sizeMul = RegExp(r'\b(large|big|huge|double)\b').hasMatch(ctx)
+        ? 1.3
+        : RegExp(r'\b(small|light|half)\b').hasMatch(ctx)
+            ? 0.7
+            : 1.0;
+    final items = <DraftItem>[
       DraftItem(
           name: 'Grilled chicken',
-          grams: 150,
+          grams: 150 * sizeMul,
           per100g: const Nutrients(kcal: 165, protein: 31, carbs: 0, fat: 3.6),
           confidence: 0.45),
       DraftItem(
           name: 'White rice (cooked)',
-          grams: 180,
+          grams: 180 * sizeMul,
           per100g: const Nutrients(kcal: 130, protein: 2.7, carbs: 28, fat: 0.3),
           confidence: 0.4),
       DraftItem(
           name: 'Broccoli',
-          grams: 80,
+          grams: 80 * sizeMul,
           per100g: const Nutrients(kcal: 34, protein: 2.8, carbs: 7, fat: 0.4),
           confidence: 0.4),
     ];
+    if (RegExp(r'\b(oil|butter|fried|fry|mayo|dressing|sauce|cheese)\b')
+        .hasMatch(ctx)) {
+      items.add(DraftItem(
+          name: 'Hidden fats (from your note)',
+          grams: 14,
+          per100g: const Nutrients(kcal: 884, protein: 0, carbs: 0, fat: 100),
+          confidence: 0.4));
+    }
+    return items;
   }
 
   /// Visible for testing.
@@ -142,8 +170,17 @@ class HttpAiRecognizer implements AiFoodRecognizer {
       _post({'mode': 'text', 'text': description});
 
   @override
-  Future<List<DraftItem>> fromImage(Uint8List jpegBytes) =>
-      _post({'mode': 'image', 'image_base64': base64Encode(jpegBytes)});
+  Future<List<DraftItem>> fromImage(
+    Uint8List jpegBytes, {
+    String? context,
+    String? scaleHint,
+  }) =>
+      _post({
+        'mode': 'image',
+        'image_base64': base64Encode(jpegBytes),
+        if (context != null && context.isNotEmpty) 'context': context,
+        if (scaleHint != null && scaleHint.isNotEmpty) 'scale_hint': scaleHint,
+      });
 }
 
 class _FoodDef {

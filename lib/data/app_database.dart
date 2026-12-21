@@ -18,7 +18,7 @@ class AppDatabase {
     final path = p.join(dir, 'macro_tracker.db');
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -88,6 +88,7 @@ class AppDatabase {
     await _createAdaptive(db);
     await _createPhase3(db);
     await _createMissingFoods(db);
+    await _createCalibration(db);
   }
 
   /// Migrations for existing installs.
@@ -103,6 +104,25 @@ class AppDatabase {
           'ALTER TABLE diary_entries ADD COLUMN serving_label TEXT');
       await _createMissingFoods(db);
     }
+    if (oldVersion < 5) {
+      await _createCalibration(db);
+    }
+  }
+
+  /// Phase 5: per-user AI-estimate calibration. Each row is one confirmed AI
+  /// item — what the model first estimated vs. what the user actually logged —
+  /// from which a standing bias-correction factor is learned.
+  Future<void> _createCalibration(Database db) async {
+    await db.execute('''
+      CREATE TABLE ai_calibration (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        ai_kcal    REAL NOT NULL,
+        final_kcal REAL NOT NULL,
+        ai_grams   REAL NOT NULL,
+        final_grams REAL NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   /// Phase 3.5: queued reports of foods the search couldn't find, so popular

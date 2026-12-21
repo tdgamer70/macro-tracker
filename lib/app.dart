@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'data/adaptive_repository.dart';
+import 'data/calibration_repository.dart';
 import 'data/diary_repository.dart';
 import 'data/food_repository.dart';
 import 'data/goals_repository.dart';
@@ -10,6 +11,7 @@ import 'data/recipe_repository.dart';
 import 'data/weight_repository.dart';
 import 'services/ai_recognizer.dart';
 import 'services/health_service.dart';
+import 'state/calibration_provider.dart';
 import 'state/diary_provider.dart';
 import 'state/goals_provider.dart';
 import 'state/meal_provider.dart';
@@ -29,6 +31,7 @@ class MacroApp extends StatelessWidget {
     required this.mealRepository,
     required this.recipeRepository,
     required this.aiRecognizer,
+    required this.calibrationRepository,
     required this.healthService,
   });
 
@@ -40,6 +43,7 @@ class MacroApp extends StatelessWidget {
   final MealRepository mealRepository;
   final RecipeRepository recipeRepository;
   final AiFoodRecognizer aiRecognizer;
+  final CalibrationRepository calibrationRepository;
   final HealthService healthService;
 
   @override
@@ -62,6 +66,8 @@ class MacroApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WeightProvider(weightRepository)),
         ChangeNotifierProvider(create: (_) => MealProvider(mealRepository)),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider(
+            create: (_) => CalibrationProvider(calibrationRepository)),
       ],
       child: MaterialApp(
         title: 'Macro Tracker',

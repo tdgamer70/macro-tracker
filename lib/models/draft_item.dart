@@ -5,20 +5,36 @@ import 'food.dart';
 /// per-100g density so editing [grams] in the review screen rescales them.
 class DraftItem {
   String name;
-  double grams; // editable estimate
+  double grams; // editable estimate (what will be logged)
+
+  /// The model's *raw* portion estimate, frozen at creation. Calibration
+  /// compares this against the user's final [grams] to learn their bias, so it
+  /// must not move when [grams] is pre-scaled, anchored, or hand-edited.
+  final double aiGrams;
+
   final Nutrients per100g;
 
   /// 0–1 model confidence; lower surfaces items the user should double-check.
   final double confidence;
 
+  /// False for items the user added themselves (e.g. the oil toggle), which
+  /// must never feed the calibration loop.
+  final bool fromAi;
+
   DraftItem({
     required this.name,
     required this.grams,
+    double? aiGrams,
     required this.per100g,
     this.confidence = 0.5,
-  });
+    this.fromAi = true,
+  }) : aiGrams = aiGrams ?? grams;
 
   Nutrients get totals => per100g.scaledToGrams(grams);
+
+  /// Macros of the model's raw estimate — the "before" side of a calibration
+  /// observation.
+  Nutrients get aiTotals => per100g.scaledToGrams(aiGrams);
 
   FoodEntry toEntry({required String date, required MealType meal}) =>
       FoodEntry(

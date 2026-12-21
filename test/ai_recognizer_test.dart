@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macro_tracker/models/diary.dart';
 import 'package:macro_tracker/models/draft_item.dart';
@@ -51,6 +53,37 @@ void main() {
       expect(e.name, 'Burger');
       expect(e.grams, 220);
       expect(e.servingLabel, '220 g');
+    });
+
+    test('aiGrams defaults to grams and freezes for calibration', () {
+      final d = DraftItem(
+          name: 'x',
+          grams: 100,
+          per100g: const Nutrients(kcal: 200, protein: 0, carbs: 0, fat: 0));
+      expect(d.aiGrams, 100);
+      expect(d.fromAi, isTrue);
+      d.grams = 130; // user edits the portion
+      expect(d.aiGrams, 100); // raw estimate unchanged
+      expect(d.aiTotals.kcal, 200); // 100 g × 200/100
+      expect(d.totals.kcal, 260); // 130 g × 200/100
+    });
+  });
+
+  group('MockAiRecognizer.fromImage reacts to context', () {
+    final mock = MockAiRecognizer();
+    final bytes = Uint8List(0);
+
+    test('mentions of fat add a hidden-fats item', () async {
+      final plain = await mock.fromImage(bytes);
+      final fried = await mock.fromImage(bytes, context: 'chicken fried in butter');
+      expect(fried.length, plain.length + 1);
+      expect(fried.last.name, contains('Hidden fats'));
+    });
+
+    test('size words scale the portions', () async {
+      final large = await mock.fromImage(bytes, context: 'large portion');
+      final plain = await mock.fromImage(bytes);
+      expect(large.first.grams, greaterThan(plain.first.grams));
     });
   });
 
