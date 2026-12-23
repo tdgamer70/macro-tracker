@@ -6,6 +6,7 @@ import '../../models/diary.dart';
 import '../../models/food.dart';
 import '../../state/diary_provider.dart';
 import '../../theme.dart';
+import '../../util/cooking_yield.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   const FoodDetailScreen({super.key, required this.food, required this.meal});
@@ -18,6 +19,8 @@ class FoodDetailScreen extends StatefulWidget {
 }
 
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
+  static const _cookedLabel = 'g (cooked)';
+
   late ServingOption _serving;
   late MealType _meal;
   final _qtyController = TextEditingController(text: '1');
@@ -25,14 +28,27 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   bool _favorite = false;
   double? _usualGrams;
 
+  // For meats whose data is raw-basis, offer a "g (cooked)" unit that converts
+  // the cooked weight the user measures back to raw-equivalent grams.
+  late final double? _cookedYield;
+  late final List<ServingOption> _servings;
+
   @override
   void initState() {
     super.initState();
-    _serving = widget.food.servings.first;
+    _cookedYield = cookedYield(widget.food.name);
+    _servings = [
+      ...widget.food.servings,
+      if (_cookedYield != null)
+        ServingOption(_cookedLabel, 1 / _cookedYield), // raw g per cooked g
+    ];
+    _serving = _servings.first;
     _meal = widget.meal;
     _loadFavorite();
     _loadTypicalPortion();
   }
+
+  bool get _isCooked => _serving.label == _cookedLabel;
 
   Future<void> _loadFavorite() async {
     final fav = await context.read<FoodRepository>().isFavorite(widget.food);
@@ -77,9 +93,13 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   }
 
   double get _quantity => double.tryParse(_qtyController.text.trim()) ?? 0;
-  double get _grams => _serving.grams * _quantity;
+  double get _grams => _serving.grams * _quantity; // raw-equivalent grams
   Nutrients get _preview => widget.food.per100g.scaledToGrams(_grams);
   bool get _valid => _quantity > 0;
+
+  String get _gramsLabel => _isCooked
+      ? '${_quantity.round()} g cooked  ≈  ${_grams.round()} g raw'
+      : '${_grams.round()} g';
 
   Future<void> _add() async {
     if (!_valid || _saving) return;
@@ -102,6 +122,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       brand: widget.food.brand,
       grams: _grams,
       per100g: widget.food.per100g,
+      servingLabel: _isCooked ? '${_quantity.round()} g cooked' : null,
       foodId: foodId,
     );
     await diary.addEntry(entry);
@@ -168,7 +189,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   decoration: const InputDecoration(labelText: 'Serving'),
                   isExpanded: true,
                   items: [
-                    for (final s in food.servings)
+                    for (final s in _servings)
                       DropdownMenuItem(value: s, child: Text(s.label)),
                   ],
                   onChanged: (s) =>
@@ -194,6 +215,26 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                 ],
               ),
             ),
+          if (_cookedYield != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.local_fire_department_outlined,
+                      size: 14, color: theme.colorScheme.outline),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _isCooked
+                          ? 'Converting cooked → raw (~${(_cookedYield * 100).round()}% yield) so macros match the label.'
+                          : 'Weighing it cooked? Pick “g (cooked)”. Label values are raw-basis; we convert for you.',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.outline),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 16),
 
           DropdownButtonFormField<MealType>(
@@ -215,7 +256,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('${_grams.round()} g',
+                      Text(_gramsLabel,
                           style: theme.textTheme.bodyMedium
                               ?.copyWith(color: theme.colorScheme.outline)),
                       Text('${_preview.kcal.round()} kcal',
