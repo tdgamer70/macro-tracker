@@ -31,10 +31,12 @@ Point the app at it:
 import json
 import os
 import re
+import time
+from collections import defaultdict, deque
 from typing import Optional
 
 import anthropic
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel
 
 # Default to Haiku: ~40x cheaper than Opus and a current-gen vision model. This
@@ -46,8 +48,34 @@ from pydantic import BaseModel
 MODEL = os.environ.get("MODEL", "claude-haiku-5-5")
 PROXY_TOKEN = os.environ.get("PROXY_TOKEN", "")
 
+# Per-client request cap (abuse guard — a public endpoint spends your money on
+# every call). 0 disables. Best-effort, in-memory, per instance.
+RATE_LIMIT_PER_MIN = int(os.environ.get("RATE_LIMIT_PER_MIN", "30"))
+_hits: "defaultdict[str, deque]" = defaultdict(deque)
+
 client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY / ant auth login
 app = FastAPI()
+
+
+def _client_key(request: Request) -> str:
+    # Behind a host proxy (Render etc.) the real client is in X-Forwarded-For.
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _rate_ok(key: str) -> bool:
+    if RATE_LIMIT_PER_MIN <= 0:
+        return True
+    now = time.time()
+    dq = _hits[key]
+    while dq and now - dq[0] > 60:
+        dq.popleft()
+    if len(dq) >= RATE_LIMIT_PER_MIN:
+        return False
+    dq.append(now)
+    return True
 
 SYSTEM = """\
 You are a nutrition-estimation engine for a food-logging app. Given a meal — as a \
@@ -135,10 +163,17 @@ def _parse_items(raw: str) -> dict:
 
 
 @app.post("/recognize")
-def recognize(req: RecognizeRequest, authorization: Optional[str] = Header(None)):
+def recognize(
+    req: RecognizeRequest,
+    request: Request,
+    authorization: Optional[str] = Header(None),
+):
     if PROXY_TOKEN:
         if authorization != f"Bearer {PROXY_TOKEN}":
             raise HTTPException(401, "unauthorized")
+
+    if not _rate_ok(_client_key(request)):
+        raise HTTPException(429, "rate limit exceeded — slow down")
 
     message = client.messages.create(
         model=MODEL,

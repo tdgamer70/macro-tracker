@@ -1,0 +1,24 @@
+# Render Blueprint — deploy the AI proxy as a FREE web service.
+#
+# Easiest path is the dashboard (see README "Deploy for real users"); this file
+# lets you deploy via Render → "Blueprints" → connect this repo instead. If
+# Render rejects a field, it changed its schema — fall back to the dashboard
+# steps, which don't need this file.
+services:
+  - type: web
+    name: macro-ai-proxy
+    runtime: python
+    plan: free            # sleeps after 15 min idle; ~1 min cold start on wake
+    rootDir: proxy
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false        # set this secret in the Render dashboard (never commit it)
+      - key: PROXY_TOKEN
+        generateValue: true  # Render makes a random secret; copy it into the app's AI_TOKEN
+      - key: MODEL
+        value: claude-haiku-5-5
+      - key: PYTHON_VERSION
+        value: "3.12.6"

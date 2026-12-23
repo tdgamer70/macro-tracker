@@ -62,6 +62,54 @@ flutter run \
 With no `AI_ENDPOINT`, the app uses its offline mock recognizer — so everything
 works in development before this is deployed.
 
+## Deploy for real users (free, on Render)
+
+Running on your Mac only works for your own phone on your Wi-Fi. To serve **any
+user, anywhere**, host the proxy publicly. Render has a genuinely free web tier
+(no card) and is the least to manage.
+
+**Important:** in production use a real **API key**, not `ant auth login` (that's
+a personal dev sign-in that expires). And because the endpoint is public and
+*you* pay per call, keep `PROXY_TOKEN` set and the rate limit on.
+
+### Dashboard path (most reliable)
+1. Push this repo to GitHub (already done).
+2. render.com → **New → Web Service** → connect the repo.
+3. Settings:
+   - **Root Directory:** `proxy`
+   - **Runtime:** Python
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn app:app --host 0.0.0.0 --port $PORT`
+   - **Instance Type:** Free
+4. **Environment** → add:
+   - `ANTHROPIC_API_KEY` = your key from console.anthropic.com (mark as secret)
+   - `PROXY_TOKEN` = any long random string (the app must send the same value)
+   - `MODEL` = `claude-haiku-5-5`
+5. Deploy. You get `https://macro-ai-proxy.onrender.com`. Check `…/health`.
+6. Build the app against it:
+   ```
+   flutter run \
+     --dart-define=AI_ENDPOINT=https://macro-ai-proxy.onrender.com/recognize \
+     --dart-define=AI_TOKEN=<the PROXY_TOKEN you set>
+   ```
+
+### Blueprint path
+Render → **Blueprints** → connect the repo; it reads `render.yaml` (generates
+`PROXY_TOKEN` for you; you still paste `ANTHROPIC_API_KEY` in the dashboard).
+
+### Tradeoffs
+- **Free tier sleeps after 15 min idle** → the first request after a nap takes
+  ~1 min while it wakes (the app just shows a longer spinner). The $7/mo plan
+  stays always-on.
+- Other container hosts work too via the included `Dockerfile` (Google Cloud Run
+  has a big free tier and no sleep, but more setup; Fly.io similar).
+
+### Note on who pays
+On a public deploy, **you** pay Anthropic for every user's photo. That's why AI
+logging is the premium tier — the paywall funds this bill. `PROXY_TOKEN` +
+`RATE_LIMIT_PER_MIN` (default 30/client/min) are your first guardrails; for real
+scale, tie calls to your own user accounts.
+
 ## Model / cost
 
 Defaults to **`claude-haiku-5-5`** (~$0.10 / $0.50 per MTok) — roughly **40× cheaper
