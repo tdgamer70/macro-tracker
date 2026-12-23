@@ -7,6 +7,7 @@ import '../../models/food.dart';
 import '../../state/diary_provider.dart';
 import '../../theme.dart';
 import '../../util/cooking_yield.dart';
+import '../../util/liquid_density.dart';
 
 class FoodDetailScreen extends StatefulWidget {
   const FoodDetailScreen({super.key, required this.food, required this.meal});
@@ -21,6 +22,14 @@ class FoodDetailScreen extends StatefulWidget {
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   static const _cookedLabel = 'g (cooked)';
 
+  // Volume units offered for liquids, in millilitres each.
+  static const _liquidUnits = <String, double>{
+    'mL': 1,
+    '100 mL': 100,
+    'cup (240 mL)': 240,
+    'tbsp (15 mL)': 15,
+  };
+
   late ServingOption _serving;
   late MealType _meal;
   final _qtyController = TextEditingController(text: '1');
@@ -29,18 +38,25 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   double? _usualGrams;
 
   // For meats whose data is raw-basis, offer a "g (cooked)" unit that converts
-  // the cooked weight the user measures back to raw-equivalent grams.
+  // the cooked weight the user measures back to raw-equivalent grams. For
+  // liquids, offer mL-based units converted to grams via density.
   late final double? _cookedYield;
+  late final double? _liquidDensity; // g/mL, null if not a liquid
   late final List<ServingOption> _servings;
 
   @override
   void initState() {
     super.initState();
-    _cookedYield = cookedYield(widget.food.name);
+    _liquidDensity = liquidDensity(widget.food.name);
+    // A liquid (e.g. broth) isn't a "cooked weight" case, so don't offer both.
+    _cookedYield = _liquidDensity != null ? null : cookedYield(widget.food.name);
     _servings = [
       ...widget.food.servings,
       if (_cookedYield != null)
         ServingOption(_cookedLabel, 1 / _cookedYield), // raw g per cooked g
+      if (_liquidDensity != null)
+        for (final e in _liquidUnits.entries)
+          ServingOption(e.key, e.value * _liquidDensity), // grams per unit
     ];
     _serving = _servings.first;
     _meal = widget.meal;
@@ -49,6 +65,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   }
 
   bool get _isCooked => _serving.label == _cookedLabel;
+  bool get _isLiquidUnit => _liquidUnits.containsKey(_serving.label);
 
   Future<void> _loadFavorite() async {
     final fav = await context.read<FoodRepository>().isFavorite(widget.food);
@@ -93,13 +110,19 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   }
 
   double get _quantity => double.tryParse(_qtyController.text.trim()) ?? 0;
-  double get _grams => _serving.grams * _quantity; // raw-equivalent grams
+  double get _grams => _serving.grams * _quantity; // grams the macros scale from
   Nutrients get _preview => widget.food.per100g.scaledToGrams(_grams);
   bool get _valid => _quantity > 0;
 
-  String get _gramsLabel => _isCooked
-      ? '${_quantity.round()} g cooked  ≈  ${_grams.round()} g raw'
-      : '${_grams.round()} g';
+  String get _gramsLabel {
+    if (_isCooked) {
+      return '${_quantity.round()} g cooked  ≈  ${_grams.round()} g raw';
+    }
+    if (_isLiquidUnit) {
+      return '${(_grams / _liquidDensity!).round()} mL  ≈  ${_grams.round()} g';
+    }
+    return '${_grams.round()} g';
+  }
 
   Future<void> _add() async {
     if (!_valid || _saving) return;
@@ -122,7 +145,11 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
       brand: widget.food.brand,
       grams: _grams,
       per100g: widget.food.per100g,
-      servingLabel: _isCooked ? '${_quantity.round()} g cooked' : null,
+      servingLabel: _isCooked
+          ? '${_quantity.round()} g cooked'
+          : (_isLiquidUnit
+              ? '${(_grams / _liquidDensity!).round()} mL'
+              : null),
       foodId: foodId,
     );
     await diary.addEntry(entry);
@@ -228,6 +255,24 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                       _isCooked
                           ? 'Converting cooked → raw (~${(_cookedYield * 100).round()}% yield) so macros match the label.'
                           : 'Weighing it cooked? Pick “g (cooked)”. Label values are raw-basis; we convert for you.',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.outline),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_liquidDensity != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.water_drop_outlined,
+                      size: 14, color: theme.colorScheme.outline),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Measuring by volume? Pick mL — converted to grams at ~${_liquidDensity.toStringAsFixed(2)} g/mL.',
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: theme.colorScheme.outline),
                     ),
