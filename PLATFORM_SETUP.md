@@ -123,7 +123,8 @@ slices exist and there's a real camera):
 3. Replace `lib/ui/search/barcode_scan_screen.dart` with the camera version
    below.
 4. Plug in your iPhone, trust the Mac, then: `tool/run_phone.sh`
-   (a plain `flutter run` leaves out `env.json`, so photo logging won't work)
+   (iOS builds read `env.json` by themselves; if a build says it has no photo
+   server address, run `python3 tool/patch_ios_project.py` and rebuild)
    (free Apple-ID signing is fine; set your Team in Xcode → Runner → Signing).
 
 <details>

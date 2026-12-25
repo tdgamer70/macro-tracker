@@ -28,6 +28,9 @@ for d in android ios; do
   fi
 done
 
+echo "==> Loading env.json in iOS builds"
+python3 -I tool/patch_ios_project.py
+
 echo "==> flutter pub get"
 flutter pub get
 

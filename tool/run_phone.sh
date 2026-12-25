@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Build Macro Tracker with the settings in env.json and put it on the plugged-in
-# iPhone. Use this instead of a plain `flutter run` or Xcode's Run button, which
-# leave out the photo server address.
+# Put Macro Tracker on the plugged-in iPhone: checks the photo server is up,
+# finds the phone, and builds with the settings in env.json.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
