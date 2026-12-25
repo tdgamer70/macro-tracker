@@ -51,6 +51,13 @@ Future<void> startAiLog(BuildContext context) async {
     return;
   }
 
+  // Don't make the user take a photo this build can't analyze.
+  if (!recognizer.isLive) {
+    _offerManual(context, meal, choice.text,
+        aiFailureMessage(const AiNotConfiguredException()));
+    return;
+  }
+
   final source =
       choice.mode == _Mode.camera ? ImageSource.camera : ImageSource.gallery;
   XFile? file;

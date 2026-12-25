@@ -69,22 +69,11 @@ void main() {
     });
   });
 
-  group('MockAiRecognizer.fromImage reacts to context', () {
-    final mock = MockAiRecognizer();
-    final bytes = Uint8List(0);
-
-    test('mentions of fat add a hidden-fats item', () async {
-      final plain = await mock.fromImage(bytes);
-      final fried = await mock.fromImage(bytes, context: 'chicken fried in butter');
-      expect(fried.length, plain.length + 1);
-      expect(fried.last.name, contains('Hidden fats'));
-    });
-
-    test('size words scale the portions', () async {
-      final large = await mock.fromImage(bytes, context: 'large portion');
-      final plain = await mock.fromImage(bytes);
-      expect(large.first.grams, greaterThan(plain.first.grams));
-    });
+  test('without a server, a photo fails instead of inventing food', () async {
+    await expectLater(MockAiRecognizer().fromImage(Uint8List(0)),
+        throwsA(isA<AiNotConfiguredException>()));
+    expect(aiFailureMessage(const AiNotConfiguredException()),
+        contains('without a photo server address'));
   });
 
   group('defaultMealForNow', () {

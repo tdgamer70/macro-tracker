@@ -8,8 +8,8 @@ import '../models/draft_item.dart';
 import '../models/food.dart';
 
 /// Turns a photo or a free-text description into an editable draft of food
-/// items. Deliberately an abstraction: the app ships a [MockAiRecognizer] so the
-/// whole flow works offline, and swaps in [HttpAiRecognizer] when an AI proxy
+/// items. Deliberately an abstraction: the app ships a [MockAiRecognizer] so
+/// text descriptions work offline, and swaps in [HttpAiRecognizer] when an AI proxy
 /// endpoint is configured (the proxy holds the real model key server-side — the
 /// app never embeds it).
 abstract class AiFoodRecognizer {
@@ -37,9 +37,18 @@ class AiServiceException implements Exception {
   String toString() => 'AI service error ($statusCode)';
 }
 
+/// This build was made without an AI endpoint, so photos can't be analyzed.
+class AiNotConfiguredException implements Exception {
+  const AiNotConfiguredException();
+}
+
 /// Says what actually failed, so "the phone never reached the server" isn't
 /// reported as if the photo itself was the problem.
 String aiFailureMessage(Object error) {
+  if (error is AiNotConfiguredException) {
+    return 'This copy of the app was built without a photo server address. '
+        'Reinstall it with tool/run_phone.sh.';
+  }
   if (error is TimeoutException) return 'The photo server took too long.';
   if (error is AiServiceException) {
     return 'The photo server had a problem (error ${error.statusCode}).';
@@ -54,9 +63,9 @@ String aiFailureMessage(Object error) {
   return "Couldn't read the photo server's reply.";
 }
 
-/// Offline fallback. Natural-language parsing really works for common foods;
-/// photo recognition returns a representative draft to exercise the review UI
-/// until a real endpoint is wired.
+/// Offline fallback used when the build has no AI endpoint. Descriptions of
+/// common foods are parsed on the device; photos need a real vision model, so
+/// they fail clearly rather than returning made-up food for the diary.
 class MockAiRecognizer implements AiFoodRecognizer {
   @override
   bool get isLive => false;
@@ -72,43 +81,8 @@ class MockAiRecognizer implements AiFoodRecognizer {
     Uint8List jpegBytes, {
     String? context,
     String? scaleHint,
-  }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    // Placeholder draft (lower confidence) until a vision endpoint is set. The
-    // mock still *reacts* to the user's context so the feature is demoable.
-    final ctx = (context ?? '').toLowerCase();
-    final sizeMul = RegExp(r'\b(large|big|huge|double)\b').hasMatch(ctx)
-        ? 1.3
-        : RegExp(r'\b(small|light|half)\b').hasMatch(ctx)
-            ? 0.7
-            : 1.0;
-    final items = <DraftItem>[
-      DraftItem(
-          name: 'Grilled chicken',
-          grams: 150 * sizeMul,
-          per100g: const Nutrients(kcal: 165, protein: 31, carbs: 0, fat: 3.6),
-          confidence: 0.45),
-      DraftItem(
-          name: 'White rice (cooked)',
-          grams: 180 * sizeMul,
-          per100g: const Nutrients(kcal: 130, protein: 2.7, carbs: 28, fat: 0.3),
-          confidence: 0.4),
-      DraftItem(
-          name: 'Broccoli',
-          grams: 80 * sizeMul,
-          per100g: const Nutrients(kcal: 34, protein: 2.8, carbs: 7, fat: 0.4),
-          confidence: 0.4),
-    ];
-    if (RegExp(r'\b(oil|butter|fried|fry|mayo|dressing|sauce|cheese)\b')
-        .hasMatch(ctx)) {
-      items.add(DraftItem(
-          name: 'Hidden fats (from your note)',
-          grams: 14,
-          per100g: const Nutrients(kcal: 884, protein: 0, carbs: 0, fat: 100),
-          confidence: 0.4));
-    }
-    return items;
-  }
+  }) async =>
+      throw const AiNotConfiguredException();
 
   /// Visible for testing.
   static List<DraftItem> parse(String text) => _parseText(text);

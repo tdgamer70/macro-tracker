@@ -122,7 +122,8 @@ slices exist and there's a real camera):
    this file) and the `CAMERA` permission is in the Android manifest.
 3. Replace `lib/ui/search/barcode_scan_screen.dart` with the camera version
    below.
-4. Plug in your iPhone, trust the Mac, then: `flutter run -d <your-iphone>`
+4. Plug in your iPhone, trust the Mac, then: `tool/run_phone.sh`
+   (a plain `flutter run` leaves out `env.json`, so photo logging won't work)
    (free Apple-ID signing is fine; set your Team in Xcode → Runner → Signing).
 
 <details>
