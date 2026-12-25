@@ -97,10 +97,10 @@ Future<void> _run(
   List<DraftItem> items;
   try {
     items = await job();
-  } catch (_) {
+  } catch (e) {
     if (context.mounted) Navigator.of(context).pop(); // close loader
     if (context.mounted) {
-      _offerManual(context, meal, prefill, "Couldn't analyze that.");
+      _offerManual(context, meal, prefill, aiFailureMessage(e));
     }
     return;
   }
@@ -133,6 +133,8 @@ void _offerManual(
     BuildContext context, MealType meal, String? prefill, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
+      duration: const Duration(seconds: 12),
+      persist: false,
       content: Text('$msg You can add it manually.'),
       action: SnackBarAction(
         label: 'Add',

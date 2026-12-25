@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -25,6 +26,32 @@ abstract class AiFoodRecognizer {
 
   /// True when backed by a real endpoint (vs the offline mock).
   bool get isLive;
+}
+
+/// The AI proxy answered, but with an error status.
+class AiServiceException implements Exception {
+  const AiServiceException(this.statusCode);
+  final int statusCode;
+
+  @override
+  String toString() => 'AI service error ($statusCode)';
+}
+
+/// Says what actually failed, so "the phone never reached the server" isn't
+/// reported as if the photo itself was the problem.
+String aiFailureMessage(Object error) {
+  if (error is TimeoutException) return 'The photo server took too long.';
+  if (error is AiServiceException) {
+    return 'The photo server had a problem (error ${error.statusCode}).';
+  }
+  if (error is http.ClientException) {
+    // e.g. "... (OS Error: No route to host, errno = 65) ..."
+    final os = RegExp(r'OS Error: ([^,)]+)').firstMatch(error.toString());
+    final why = os == null ? '' : ' (${os.group(1)})';
+    return "Can't reach the photo server$why. Check Settings > Privacy & "
+        'Security > Local Network, and your Wi-Fi.';
+  }
+  return "Couldn't read the photo server's reply.";
 }
 
 /// Offline fallback. Natural-language parsing really works for common foods;
@@ -153,11 +180,11 @@ class HttpAiRecognizer implements AiFoodRecognizer {
       };
 
   Future<List<DraftItem>> _post(Map<String, dynamic> body) async {
-    final res = await _client.post(Uri.parse(endpoint),
-        headers: _headers, body: jsonEncode(body));
-    if (res.statusCode != 200) {
-      throw Exception('AI service error (${res.statusCode})');
-    }
+    // Generous: a sleeping free-tier host can take about a minute to wake.
+    final res = await _client
+        .post(Uri.parse(endpoint), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 90));
+    if (res.statusCode != 200) throw AiServiceException(res.statusCode);
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
     final items = (decoded['items'] as List<dynamic>? ?? [])
         .map((e) => DraftItem.fromJson(e as Map<String, dynamic>))
