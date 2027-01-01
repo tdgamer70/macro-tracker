@@ -1,19 +1,26 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/profile.dart';
 import '../models/tracking_mode.dart';
 import '../models/units.dart';
+import 'safe_notifier.dart';
 
-/// App-wide preferences that aren't domain data: the weight unit and the
-/// diary's tracking mode (Phase 4).
-class SettingsProvider extends ChangeNotifier {
-  SettingsProvider() {
+/// Preferences that aren't domain data: the weight unit and the diary's
+/// tracking mode, kept per profile, and the paid tier, shared by the phone.
+class SettingsProvider extends SafeNotifier {
+  SettingsProvider({required int profileId}) : _profileId = profileId {
     _load();
   }
 
   static const _weightUnitKey = 'weight_unit';
   static const _trackingModeKey = 'tracking_mode';
   static const _premiumKey = 'premium_unlocked';
+
+  final int _profileId;
+
+  /// The first profile keeps the keys the app used before profiles existed.
+  String _own(String key) =>
+      _profileId == Profile.firstId ? key : 'p${_profileId}_$key';
 
   WeightUnit _weightUnit = WeightUnit.kg;
   WeightUnit get weightUnit => _weightUnit;
@@ -28,8 +35,11 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final unit = WeightUnit.fromString(prefs.getString(_weightUnitKey));
-    final mode = TrackingMode.fromName(prefs.getString(_trackingModeKey));
+    final unit = WeightUnit.fromString(
+        // A new profile starts with the unit this phone already uses.
+        prefs.getString(_own(_weightUnitKey)) ??
+            prefs.getString(_weightUnitKey));
+    final mode = TrackingMode.fromName(prefs.getString(_own(_trackingModeKey)));
     final premium = prefs.getBool(_premiumKey) ?? false;
     if (unit != _weightUnit ||
         mode != _trackingMode ||
@@ -54,7 +64,7 @@ class SettingsProvider extends ChangeNotifier {
     _weightUnit = unit;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_weightUnitKey, unit.label);
+    await prefs.setString(_own(_weightUnitKey), unit.label);
   }
 
   Future<void> setTrackingMode(TrackingMode mode) async {
@@ -62,6 +72,6 @@ class SettingsProvider extends ChangeNotifier {
     _trackingMode = mode;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_trackingModeKey, mode.name);
+    await prefs.setString(_own(_trackingModeKey), mode.name);
   }
 }

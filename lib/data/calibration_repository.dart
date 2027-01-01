@@ -7,7 +7,7 @@ import 'app_database.dart';
 /// future drafts — a ground-truth calibration that bootstraps from the user's
 /// own logs instead of a pre-collected weighed dataset.
 class CalibrationRepository {
-  CalibrationRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  CalibrationRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   /// Minimum confirmed AI items before any correction is applied.

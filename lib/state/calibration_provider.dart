@@ -1,12 +1,11 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/calibration_repository.dart';
 import '../models/draft_item.dart';
+import 'safe_notifier.dart';
 
 /// Holds the current AI-calibration [factor] and records new observations when
 /// the user confirms an AI draft. The factor is cached so the capture flow can
 /// pre-scale a draft synchronously-ish without a DB round-trip each time.
-class CalibrationProvider extends ChangeNotifier {
+class CalibrationProvider extends SafeNotifier {
   CalibrationProvider(this._repo) {
     _load();
   }

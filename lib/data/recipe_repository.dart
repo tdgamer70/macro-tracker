@@ -8,7 +8,7 @@ import 'app_database.dart';
 /// custom [Food] (keyed `recipe:<id>`) so it shows up in search/recents and logs
 /// one serving like any other food.
 class RecipeRepository {
-  RecipeRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  RecipeRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   Future<List<Recipe>> all() async {

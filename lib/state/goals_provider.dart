@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/adaptive_repository.dart';
 import '../data/diary_repository.dart';
 import '../data/goals_repository.dart';
@@ -8,11 +6,12 @@ import '../models/adaptive.dart';
 import '../models/goals.dart';
 import '../services/adaptive_engine.dart';
 import '../util/dates.dart';
+import 'safe_notifier.dart';
 
 /// Owns the active calorie/macro goals. In manual mode the user edits them
 /// directly; in adaptive mode they are recomputed from weight trend + intake
 /// and persisted so the rest of the app (diary summary) uses them.
-class GoalsProvider extends ChangeNotifier {
+class GoalsProvider extends SafeNotifier {
   GoalsProvider(
     this._goalsRepo,
     this._adaptiveRepo,

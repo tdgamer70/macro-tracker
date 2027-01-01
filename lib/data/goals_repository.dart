@@ -4,7 +4,7 @@ import '../models/goals.dart';
 import 'app_database.dart';
 
 class GoalsRepository {
-  GoalsRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  GoalsRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   Future<Goals> load() async {

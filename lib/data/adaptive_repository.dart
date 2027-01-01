@@ -4,7 +4,7 @@ import '../models/adaptive.dart';
 import 'app_database.dart';
 
 class AdaptiveRepository {
-  AdaptiveRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  AdaptiveRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   Future<AdaptiveSettings> load() async {

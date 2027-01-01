@@ -3,7 +3,7 @@ import '../util/stats.dart';
 import 'app_database.dart';
 
 class DiaryRepository {
-  DiaryRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  DiaryRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   Future<List<FoodEntry>> entriesForDate(String date) async {

@@ -11,10 +11,10 @@ import 'app_database.dart';
 /// recents/re-logging work offline, and resolves barcodes.
 class FoodRepository {
   FoodRepository({
-    AppDatabase? db,
+    required AppDatabase db,
     UsdaApi? usda,
     OffApi? off,
-  })  : _db = db ?? AppDatabase.instance,
+  })  : _db = db,
         _usda = usda ?? UsdaApi(),
         _off = off ?? OffApi();
 

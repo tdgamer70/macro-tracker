@@ -1,15 +1,15 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/diary_repository.dart';
 import '../models/collections.dart';
 import '../models/diary.dart';
 import '../models/food.dart';
 import '../util/dates.dart';
+import 'safe_notifier.dart';
 
 /// Holds the diary for the currently selected day.
-class DiaryProvider extends ChangeNotifier {
-  DiaryProvider(this._repo) {
-    _selectedDate = dayKey(DateTime.now());
+class DiaryProvider extends SafeNotifier {
+  /// Opens on [day], or today if it's null.
+  DiaryProvider(this._repo, {String? day}) {
+    _selectedDate = day ?? dayKey(DateTime.now());
     load();
   }
 

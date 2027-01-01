@@ -3,7 +3,7 @@ import 'app_database.dart';
 
 /// Saved meals: named bundles of foods you can log into any meal slot at once.
 class MealRepository {
-  MealRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  MealRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   Future<List<SavedMeal>> all() async {

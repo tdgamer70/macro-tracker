@@ -4,7 +4,7 @@ import '../models/weight_entry.dart';
 import 'app_database.dart';
 
 class WeightRepository {
-  WeightRepository({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  WeightRepository({required AppDatabase db}) : _db = db;
   final AppDatabase _db;
 
   Future<List<WeightEntry>> all() async {

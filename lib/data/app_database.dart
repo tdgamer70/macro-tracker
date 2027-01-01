@@ -3,11 +3,22 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/adaptive.dart';
 import '../models/goals.dart';
+import '../models/profile.dart';
 
-/// Opens and owns the single local SQLite database (the app's source of truth).
+/// Opens and owns one profile's local SQLite database (the app's source of
+/// truth). Each profile has its own file, so nothing can mix between people.
 class AppDatabase {
-  AppDatabase._();
-  static final AppDatabase instance = AppDatabase._();
+  AppDatabase._(this._fileName);
+
+  static final Map<int, AppDatabase> _byProfile = {};
+
+  /// Databases stay open once used, so a save that is still running when the
+  /// user switches profiles finishes in the profile it started in.
+  factory AppDatabase.forProfile(int id) => _byProfile[id] ??= AppDatabase._(
+      // The first profile keeps the file the app used before profiles existed.
+      id == Profile.firstId ? 'macro_tracker.db' : 'macro_tracker_p$id.db');
+
+  final String _fileName;
 
   Database? _db;
 
@@ -15,7 +26,7 @@ class AppDatabase {
 
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
-    final path = p.join(dir, 'macro_tracker.db');
+    final path = p.join(dir, _fileName);
     return openDatabase(
       path,
       version: 5,

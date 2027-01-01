@@ -10,6 +10,7 @@ import '../../state/settings_provider.dart';
 import '../../theme.dart';
 import '../ai/ai_log.dart';
 import '../search/food_search_screen.dart';
+import '../profile/profile_bar.dart';
 import '../widgets/macro_summary.dart';
 
 class DiaryScreen extends StatelessWidget {
@@ -24,6 +25,9 @@ class DiaryScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AddProfileButton(),
+        bottom: const ProfileTab(),
+        titleSpacing: 0,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -31,7 +35,10 @@ class DiaryScreen extends StatelessWidget {
               icon: const Icon(Icons.chevron_left),
               onPressed: () => diary.shiftDay(-1),
             ),
-            Text(diary.selectedDateLabel),
+            Flexible(
+              child: Text(diary.selectedDateLabel,
+                  overflow: TextOverflow.ellipsis),
+            ),
             IconButton(
               icon: const Icon(Icons.chevron_right),
               onPressed: diary.isToday ? null : () => diary.shiftDay(1),

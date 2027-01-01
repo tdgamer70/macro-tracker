@@ -8,6 +8,7 @@ import '../../models/units.dart';
 import '../../state/goals_provider.dart';
 import '../../state/settings_provider.dart';
 import '../../theme.dart';
+import '../profile/profile_bar.dart';
 
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key});
@@ -114,7 +115,11 @@ class _GoalsScreenState extends State<GoalsScreen> {
     if (!gp.adaptiveEnabled && !_manualTouched) _syncManual(gp.goals);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Goals')),
+      appBar: AppBar(
+        leading: const AddProfileButton(),
+        bottom: const ProfileTab(),
+        title: const Text('Goals'),
+      ),
       // Tapping empty space or dragging the list dismisses the number keyboard,
       // so the bottom nav bar is never left covered.
       body: GestureDetector(

@@ -1,11 +1,10 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/meal_repository.dart';
 import '../models/collections.dart';
 import '../models/diary.dart';
+import 'safe_notifier.dart';
 
 /// Saved meals the user can create from a logged meal and re-log in one tap.
-class MealProvider extends ChangeNotifier {
+class MealProvider extends SafeNotifier {
   MealProvider(this._repo) {
     load();
   }

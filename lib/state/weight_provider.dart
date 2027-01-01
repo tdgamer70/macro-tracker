@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/weight_repository.dart';
 import '../models/weight_entry.dart';
+import 'safe_notifier.dart';
 
-class WeightProvider extends ChangeNotifier {
+class WeightProvider extends SafeNotifier {
   WeightProvider(this._repo) {
     load();
   }

@@ -8,6 +8,7 @@ import '../../state/settings_provider.dart';
 import '../../state/weight_provider.dart';
 import '../../theme.dart';
 import '../../util/dates.dart';
+import '../profile/profile_bar.dart';
 
 class WeightScreen extends StatelessWidget {
   const WeightScreen({super.key});
@@ -57,6 +58,8 @@ class WeightScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AddProfileButton(),
+        bottom: const ProfileTab(),
         title: const Text('Weight'),
         actions: [
           Padding(
