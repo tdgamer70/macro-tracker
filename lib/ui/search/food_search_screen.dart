@@ -77,19 +77,25 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     });
     try {
       final results = await _repo.search(query);
-      if (!mounted) return;
+      if (!_isCurrent(query)) return;
       setState(() {
         _results = results;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!_isCurrent(query)) return;
       setState(() {
+        _results = [];
         _loading = false;
         _failed = true;
       });
     }
   }
+
+  /// False once the text has changed, so a slow answer to an earlier search
+  /// can't replace the results of a newer one.
+  bool _isCurrent(String query) =>
+      mounted && _controller.text.trim() == query;
 
   Future<void> _openDetail(Food food) async {
     await Navigator.of(context).push(MaterialPageRoute(
@@ -173,6 +179,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
               autofocus: true,
               textInputAction: TextInputAction.search,
               onChanged: _onChanged,
+              onSubmitted: (value) {
+                _debounce?.cancel();
+                _runSearch(value.trim());
+              },
               decoration: InputDecoration(
                 hintText: 'Search foods (USDA + Open Food Facts)',
                 prefixIcon: const Icon(Icons.search),
@@ -200,7 +210,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
 
   Widget _searchResults() {
     final query = _controller.text.trim();
-    if (_loading) return const SizedBox.shrink();
+    if (_loading && _results.isEmpty) return const SizedBox.shrink();
     if (_failed) {
       return _centered(
           'Search failed. Check your connection and try again.');

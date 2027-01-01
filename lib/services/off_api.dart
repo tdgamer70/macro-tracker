@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/food.dart';
+import '../util/text.dart';
+import 'food_ranker.dart';
 
 /// Client for Open Food Facts (ODbL, free; 4M+ barcoded products).
 /// A descriptive User-Agent is required by their API terms. We send a generic
@@ -17,31 +19,40 @@ class OffApi {
 
   Map<String, String> get _headers => {'User-Agent': _userAgent};
 
-  Future<List<Food>> search(String query, {int pageSize = 25}) async {
-    if (query.trim().isEmpty) return [];
-    final uri = Uri.https(_host, '/cgi/search.pl', {
-      'search_terms': query,
-      'search_simple': '1',
-      'action': 'process',
-      'json': '1',
-      'page_size': '$pageSize',
-      'fields': _fields,
+  /// Products matching [query], most scanned first. This is their newer search
+  /// service; the old one (cgi/search.pl) is often refused with a 503.
+  Future<List<FoodCandidate>> search(String query) async {
+    final uri = Uri.https('search.openfoodfacts.org', '/search', {
+      // Their query language treats these as operators.
+      'q': query.replaceAll(RegExp(r'[^\p{L}\p{N}&%\s]', unicode: true), ' '),
+      'page_size': '50',
+      'langs': 'en',
+      'sort_by': '-unique_scans_n',
+      'fields': '$_fields,unique_scans_n',
     });
-
     final res = await _client
         .get(uri, headers: _headers)
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 6));
     if (res.statusCode != 200) {
       throw Exception('Open Food Facts search failed (${res.statusCode})');
     }
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    final products = (body['products'] as List<dynamic>? ?? []);
-    final out = <Food>[];
-    for (final p in products) {
-      final food = _parseProduct(p as Map<String, dynamic>);
-      if (food != null) out.add(food);
-    }
-    return out;
+    final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return [
+      for (final p in body['hits'] as List<dynamic>? ?? [])
+        if (_parseProduct(p as Map<String, dynamic>) case final food?)
+          FoodCandidate(food,
+              scans: (p['unique_scans_n'] as num?)?.toInt() ?? 0,
+              local: _isUsBarcode(food.sourceId))
+    ];
+  }
+
+  /// US and Canadian barcodes: 12 digits, or 8 starting with 0.
+  static bool _isUsBarcode(String code) {
+    final digits = code.replaceFirst(RegExp('^0+'), '');
+    return code.startsWith('0') &&
+        (code.length == 8 || code.length >= 12) &&
+        digits.length >= 6 &&
+        digits.length <= 12;
   }
 
   /// Look up a single product by its barcode. Returns null if not found.
@@ -68,51 +79,71 @@ class OffApi {
     if (name == null || name.isEmpty) return null;
 
     final n = (p['nutriments'] as Map<String, dynamic>? ?? {});
-    double num100(String key) {
-      final v = n[key];
-      return v is num ? v.toDouble() : 0;
-    }
+    double? num100(String key) => (n[key] as num?)?.toDouble();
 
-    double kcal = num100('energy-kcal_100g');
-    if (kcal == 0) {
-      final kj = num100('energy_100g'); // kJ fallback
-      if (kj > 0) kcal = kj / 4.184;
-    }
-    final per100g = Nutrients(
-      kcal: kcal,
-      protein: num100('proteins_100g'),
-      carbs: num100('carbohydrates_100g'),
-      fat: num100('fat_100g'),
-    );
-    if (per100g.kcal == 0 && per100g.protein == 0 &&
-        per100g.carbs == 0 && per100g.fat == 0) {
-      return null;
-    }
+    final kj = num100('energy_100g');
+    // A real zero (water, diet soda) is fine; missing calories are not.
+    final kcal =
+        num100('energy-kcal_100g') ?? (kj == null ? null : kj / 4.184);
+    if (kcal == null) return null;
 
     final servings = <ServingOption>[];
-    final servingGrams = _parseGrams(p['serving_size'] as String?);
-    if (servingGrams != null && servingGrams > 0) {
+    final servingText = (p['serving_size'] as String?)?.trim();
+    final amount = _parseAmount(servingText);
+    if (amount != null && amount.$1 > 0) {
+      final (size, unit) = amount;
+      // Keep a description like "3 cookies (34 g)"; "34 g" alone says nothing.
+      final what = RegExp(r'^(\d[\d./ ]*[a-zA-Z][a-zA-Z ]*?)\s*\(')
+          .firstMatch(servingText!)
+          ?.group(1);
       servings.add(ServingOption(
-          '1 serving (${servingGrams.round()} g)', servingGrams));
+          '${what?.toLowerCase() ?? '1 serving'} (${size.round()} $unit)',
+          size));
     }
 
-    final brands = (p['brands'] as String?)?.split(',').first.trim();
     return Food(
       source: 'off',
       sourceId: (p['code'] ?? '').toString(),
-      name: name,
-      brand: (brands != null && brands.isNotEmpty) ? brands : null,
-      per100g: per100g,
+      name: unshout(name),
+      brand: _firstBrand(p['brands']),
+      per100g: Nutrients(
+        kcal: kcal,
+        protein: num100('proteins_100g') ?? 0,
+        carbs: num100('carbohydrates_100g') ?? 0,
+        fat: num100('fat_100g') ?? 0,
+      ),
       servings: servings,
     );
   }
 
-  /// Pull a gram value out of strings like "30 g", "1 portion (30g)".
-  double? _parseGrams(String? s) {
-    if (s == null) return null;
-    final m = RegExp(r'([\d]+(?:[.,]\d+)?)\s*g', caseSensitive: false)
-        .firstMatch(s);
+  /// Brands come as "Oreo, Nabisco" from one service and ["xx:Oreo"] from the
+  /// other.
+  static String? _firstBrand(Object? brands) {
+    final first = brands is List
+        ? (brands.isEmpty ? null : brands.first as String?)
+        : (brands as String?)?.split(',').first;
+    final name = first?.replaceFirst(RegExp(r'^[a-z]{2}:'), '').trim() ?? '';
+    if (name.isEmpty || name == 'unknown') return null;
+    // Some come only as an id: "reese-s", "blue-diamond".
+    if (!RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$').hasMatch(name)) {
+      return unshout(name);
+    }
+    return name
+        .replaceAll(RegExp(r'-s\b'), "'s")
+        .split('-')
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
+  }
+
+  /// The metric amount in strings like "30 g", "1 portion (30g)", "1 can
+  /// (355 ml)".
+  static (double, String)? _parseAmount(String? s) {
+    final m = RegExp(r'(\d+(?:[.,]\d+)?)\s*(g|ml)\b', caseSensitive: false)
+        .firstMatch(s ?? '');
     if (m == null) return null;
-    return double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    final size = double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    return size == null
+        ? null
+        : (size, m.group(2)!.toLowerCase() == 'g' ? 'g' : 'mL');
   }
 }

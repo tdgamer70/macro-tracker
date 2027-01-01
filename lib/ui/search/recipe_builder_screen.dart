@@ -267,17 +267,22 @@ class _IngredientPickerScreenState extends State<_IngredientPickerScreen> {
 
   Future<void> _runSearch(String query) async {
     if (query.isEmpty) {
-      setState(() => _results = []);
+      setState(() {
+        _results = [];
+        _loading = false;
+      });
       return;
     }
+    // A slow answer to an earlier search must not replace a newer one.
+    bool current() => mounted && _controller.text.trim() == query;
     setState(() => _loading = true);
     try {
       final results = await _repo.search(query);
-      if (mounted) setState(() => _results = results);
+      if (current()) setState(() => _results = results);
     } catch (_) {
       // ignore; keep showing whatever we have
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (current()) setState(() => _loading = false);
     }
   }
 

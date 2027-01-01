@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/food.dart';
+import '../services/food_ranker.dart';
 import '../services/off_api.dart';
 import '../services/usda_api.dart';
 import 'app_database.dart';
@@ -22,23 +23,53 @@ class FoodRepository {
   final UsdaApi _usda;
   final OffApi _off;
 
-  /// Combined search. Runs both providers in parallel; if one fails the other
-  /// still returns. Results are de-duplicated loosely by name+brand.
-  Future<List<Food>> search(String query) async {
-    final results = await Future.wait([
-      _usda.search(query).catchError((_) => <Food>[]),
-      _off.search(query).catchError((_) => <Food>[]),
-    ]);
+  /// Recent searches, so going back over a word doesn't ask the free food
+  /// databases again.
+  final _searches = <String, List<FoodCandidate>>{};
 
-    final merged = <Food>[];
-    final seen = <String>{};
-    for (final list in results) {
-      for (final f in list) {
-        final key = '${f.name.toLowerCase()}|${(f.brand ?? '').toLowerCase()}';
-        if (seen.add(key)) merged.add(f);
-      }
+  /// Search every source at once and rank the answers together, with foods this
+  /// profile already uses first. One source failing is fine; throws only if all
+  /// of them did.
+  Future<List<Food>> search(String query) async {
+    final wanted = canonicalQuery(query);
+    final key = wanted.toLowerCase();
+    final online = _searches[key] ?? await _searchOnline(wanted);
+    return rankFoods(wanted, [...await _mine(wanted), ...online]);
+  }
+
+  Future<List<FoodCandidate>> _searchOnline(String query) async {
+    final sources = [
+      _usda.searchGeneric(query),
+      _usda.searchBranded(query),
+      _off.search(query),
+    ];
+    Object? error;
+    var failed = 0;
+    final answers = await Future.wait([
+      for (final s in sources)
+        s.catchError((Object e) {
+          error = e;
+          failed++;
+          return <FoodCandidate>[];
+        })
+    ]);
+    if (failed == sources.length) throw error!;
+    final all = [for (final a in answers) ...a];
+    if (failed == 0) {
+      if (_searches.length >= 50) _searches.remove(_searches.keys.first);
+      _searches[query.toLowerCase()] = all;
     }
-    return merged;
+    return all;
+  }
+
+  /// Foods this profile has logged or favorited that could match [query].
+  Future<List<FoodCandidate>> _mine(String query) async {
+    final foods = [...await favorites(limit: 200), ...await recents(limit: 300)];
+    final seen = <String>{};
+    return [
+      for (final f in foods)
+        if (seen.add('${f.source}|${f.sourceId}')) FoodCandidate(f, mine: true)
+    ];
   }
 
   Future<Food?> lookupBarcode(String barcode) => _off.lookupBarcode(barcode);
